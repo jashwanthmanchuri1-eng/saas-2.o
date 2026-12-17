@@ -2,10 +2,11 @@ import {
   Building2,
   ClipboardCheck,
   FileSpreadsheet,
+  ListPlus,
   Plus,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { PageHeader } from '../../components/shared/PageHeader'
@@ -26,15 +27,17 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Textarea } from '../../components/ui/Textarea'
 import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
-import { formatDate } from '../../lib/utils'
+import { cn, formatDate } from '../../lib/utils'
 import {
   createQuestionnaire,
   deleteQuestionnaire,
   listQuestionnaires,
-  parseQuestionsFromSpreadsheet,
   type ParsedQuestionInput,
 } from '../../services/questionnaireService'
 import type { QuestionnaireSummary } from '../../types/domain'
+import { SpreadsheetImporter } from './SpreadsheetImporter'
+
+type CreationMode = 'manual' | 'import'
 
 export function QuestionnairesPage() {
   const { user } = useAuth()
@@ -51,7 +54,10 @@ export function QuestionnairesPage() {
     error: null,
   })
   const [actionError, setActionError] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
+  const [mode, setMode] = useState<CreationMode>('manual')
   const [title, setTitle] = useState('')
   const [customerName, setCustomerName] = useState('')
   const [dueDate, setDueDate] = useState('')
@@ -60,7 +66,6 @@ export function QuestionnairesPage() {
     ParsedQuestionInput[]
   >([])
   const [sourceFileName, setSourceFileName] = useState<string | null>(null)
-  const sheetInputRef = useRef<HTMLInputElement>(null)
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -99,36 +104,21 @@ export function QuestionnairesPage() {
   const error =
     actionError ?? (listState.orgId === activeOrgId ? listState.error : null)
 
-  const clearSpreadsheet = () => {
-    setImportedQuestions([])
-    setSourceFileName(null)
-    if (sheetInputRef.current) {
-      sheetInputRef.current.value = ''
+  const manualStats = useMemo(() => {
+    const rawLines = manualQuestionsText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+    const valid = rawLines.filter((line) => line.length >= 3)
+    const invalidCount = rawLines.length - valid.length
+    return {
+      questions: valid.map((questionText) => ({
+        sectionName: null,
+        questionText,
+      })),
+      invalidCount,
     }
-  }
-
-  const handleSpreadsheetUpload = async (file: File | null) => {
-    setFormError(null)
-    if (!file) {
-      setImportedQuestions([])
-      setSourceFileName(null)
-      return
-    }
-    try {
-      const parsed = await parseQuestionsFromSpreadsheet(file)
-      setImportedQuestions(parsed)
-      setSourceFileName(file.name)
-      if (!title.trim()) {
-        setTitle(file.name.replace(/\.[^.]+$/, ''))
-      }
-    } catch (err) {
-      setImportedQuestions([])
-      setSourceFileName(null)
-      setFormError(
-        err instanceof Error ? err.message : 'Failed to parse spreadsheet.',
-      )
-    }
-  }
+  }, [manualQuestionsText])
 
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault()
@@ -140,18 +130,19 @@ export function QuestionnairesPage() {
       return
     }
 
-    const manualLines: ParsedQuestionInput[] = manualQuestionsText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length >= 3)
-      .map((questionText) => ({ sectionName: null, questionText }))
+    const questionsToSave =
+      mode === 'import' ? importedQuestions : manualStats.questions
 
-    const combinedQuestions =
-      importedQuestions.length > 0 ? importedQuestions : manualLines
+    if (mode === 'manual' && manualStats.invalidCount > 0 && questionsToSave.length === 0) {
+      setFormError('Each question must be at least 3 characters long.')
+      return
+    }
 
-    if (combinedQuestions.length === 0) {
+    if (questionsToSave.length === 0) {
       setFormError(
-        'Import an .xlsx / .csv file or enter at least one question (one per line).',
+        mode === 'import'
+          ? 'Upload a spreadsheet and map a valid Question column.'
+          : 'Enter at least one question (one per line).',
       )
       return
     }
@@ -164,8 +155,8 @@ export function QuestionnairesPage() {
         title: title.trim(),
         customerName: customerName.trim(),
         dueDate: dueDate || undefined,
-        sourceFileName,
-        questions: combinedQuestions,
+        sourceFileName: mode === 'import' ? sourceFileName : null,
+        questions: questionsToSave,
       })
       navigate(`/questionnaires/${created.id}`)
     } catch (err) {
@@ -180,16 +171,20 @@ export function QuestionnairesPage() {
   const handleDelete = async (questionnaireId: string) => {
     if (!activeOrganization || !user) return
     setActionError(null)
+    setDeletingId(questionnaireId)
     try {
       await deleteQuestionnaire(activeOrganization.id, questionnaireId, user.id)
       setListState((prev) => ({
         ...prev,
         items: prev.items.filter((item) => item.id !== questionnaireId),
       }))
+      setConfirmDeleteId(null)
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : 'Failed to delete questionnaire.',
       )
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -215,7 +210,7 @@ export function QuestionnairesPage() {
     <div>
       <PageHeader
         title="Questionnaires"
-        description={`Import or author customer security questionnaires for ${activeOrganization.name}.`}
+        description={`Create manually or import .xlsx, .xls, and .csv questionnaires for ${activeOrganization.name}.`}
       />
 
       {error && (
@@ -224,21 +219,57 @@ export function QuestionnairesPage() {
         </Alert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-12">
         {/* Create Questionnaire */}
-        <Card className="h-fit">
+        <Card className="h-fit lg:col-span-5">
           <CardHeader>
             <CardTitle>New questionnaire</CardTitle>
             <CardDescription>
-              Import from .xlsx / .csv or paste questions line by line.
+              Author questions manually or map columns from a spreadsheet.
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {/* Mode Switcher */}
+            <div className="mb-4 grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('manual')
+                  setFormError(null)
+                }}
+                className={cn(
+                  'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                  mode === 'manual'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900',
+                )}
+              >
+                <ListPlus className="h-3.5 w-3.5" />
+                <span>Manual</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('import')
+                  setFormError(null)
+                }}
+                className={cn(
+                  'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                  mode === 'import'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900',
+                )}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span>Import Excel / CSV</span>
+              </button>
+            </div>
+
             <form onSubmit={handleCreate} className="space-y-4">
               {formError && <Alert tone="error">{formError}</Alert>}
 
               <div>
-                <Label htmlFor="q-title">Title</Label>
+                <Label htmlFor="q-title">Questionnaire title *</Label>
                 <Input
                   id="q-title"
                   placeholder="Enterprise Vendor Security Review"
@@ -250,7 +281,7 @@ export function QuestionnairesPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="q-customer">Customer</Label>
+                  <Label htmlFor="q-customer">Customer / company</Label>
                   <Input
                     id="q-customer"
                     placeholder="Globex Corp"
@@ -271,44 +302,32 @@ export function QuestionnairesPage() {
                 </div>
               </div>
 
-              <div>
-                <Label htmlFor="q-sheet">Import spreadsheet (.xlsx / .csv)</Label>
-                <input
-                  ref={sheetInputRef}
-                  id="q-sheet"
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  onChange={(e) =>
-                    handleSpreadsheetUpload(e.target.files?.[0] ?? null)
-                  }
-                  className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-md file:border file:border-slate-200 file:bg-slate-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-100"
+              {mode === 'import' ? (
+                <SpreadsheetImporter
+                  onQuestionsChange={(questions, fileName) => {
+                    setImportedQuestions(questions)
+                    setSourceFileName(fileName)
+                  }}
+                  onSuggestedTitle={(suggested) => {
+                    if (!title.trim()) {
+                      setTitle(suggested)
+                    }
+                  }}
                 />
-                {importedQuestions.length > 0 && (
-                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-emerald-700">
-                    <span className="flex items-center gap-1.5">
-                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        Parsed {importedQuestions.length} questions from{' '}
-                        {sourceFileName}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={clearSpreadsheet}
-                      className="font-medium text-slate-500 hover:text-slate-900 underline cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {importedQuestions.length === 0 && (
+              ) : (
                 <div>
-                  <Label htmlFor="q-lines">Questions (one per line)</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="q-lines">Questions (one per line) *</Label>
+                    <span className="text-[11px] text-slate-500">
+                      {manualStats.questions.length} valid
+                      {manualStats.invalidCount > 0
+                        ? ` · ${manualStats.invalidCount} too short`
+                        : ''}
+                    </span>
+                  </div>
                   <Textarea
                     id="q-lines"
-                    rows={5}
+                    rows={6}
                     placeholder={
                       'Is customer data encrypted at rest using AES-256?\nDo you enforce MFA for all production infrastructure access?'
                     }
@@ -321,18 +340,22 @@ export function QuestionnairesPage() {
 
               <Button type="submit" loading={creating} className="w-full">
                 <Plus className="h-4 w-4" />
-                <span>Create questionnaire</span>
+                <span>
+                  {mode === 'import' && importedQuestions.length > 0
+                    ? `Save questionnaire (${importedQuestions.length} questions)`
+                    : 'Create questionnaire'}
+                </span>
               </Button>
             </form>
           </CardContent>
         </Card>
 
         {/* Questionnaire List */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-7">
           <CardHeader>
             <CardTitle>Active questionnaires ({questionnaires.length})</CardTitle>
             <CardDescription>
-              Open any questionnaire to draft answers grounded in your Evidence Library and mark approvals.
+              Open any questionnaire to manage questions, link organization evidence, approve answers, and export to Excel.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -345,7 +368,7 @@ export function QuestionnairesPage() {
               <EmptyState
                 icon={ClipboardCheck}
                 title="No questionnaires yet"
-                description="Create your first security questionnaire to track question responses, citations, and reviewer approvals."
+                description="Create your first security questionnaire manually or import an Excel/CSV file on the left."
               />
             ) : (
               <ul className="divide-y divide-slate-100">
@@ -354,6 +377,8 @@ export function QuestionnairesPage() {
                     q.question_count > 0
                       ? Math.round((q.approved_count / q.question_count) * 100)
                       : 0
+                  const isConfirming = confirmDeleteId === q.id
+
                   return (
                     <li
                       key={q.id}
@@ -372,7 +397,7 @@ export function QuestionnairesPage() {
                           </Badge>
                           {q.missing_evidence_count > 0 && (
                             <Badge tone="warning">
-                              {q.missing_evidence_count} missing evidence
+                              {q.missing_evidence_count} NEEDS_EVIDENCE
                             </Badge>
                           )}
                         </div>
@@ -393,15 +418,35 @@ export function QuestionnairesPage() {
                         >
                           Open workspace
                         </Link>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(q.id)}
-                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                          aria-label={`Delete ${q.title}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {isConfirming ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              loading={deletingId === q.id}
+                              onClick={() => handleDelete(q.id)}
+                            >
+                              Confirm
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmDeleteId(q.id)}
+                            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            aria-label={`Delete ${q.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </li>
                   )

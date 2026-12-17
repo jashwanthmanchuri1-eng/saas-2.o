@@ -1,86 +1,48 @@
+import { z } from 'zod'
+import {
+  buildQuestionnaireExportWorkbook,
+  questionTextSchema,
+  type ParsedQuestionInput,
+} from '../lib/spreadsheet'
 import { requireSupabaseClient } from '../lib/supabase'
 import type {
   AnswerApprovalStatus,
+  EvidenceDocument,
   EvidenceExcerpt,
   Questionnaire,
   QuestionnaireAnswer,
+  QuestionnaireQuestion,
+  QuestionnaireStatus,
   QuestionnaireSummary,
   QuestionWithAnswer,
 } from '../types/domain'
 import { recordAuditEvent } from './auditService'
 
-export interface ParsedQuestionInput {
-  sectionName: string | null
-  questionText: string
-}
+export {
+  detectDefaultColumns,
+  extractMappedQuestions,
+  inspectSpreadsheetFile,
+  MAX_IMPORT_QUESTIONS,
+  type InvalidSpreadsheetRow,
+  type MappedSpreadsheetResult,
+  type ParsedQuestionInput,
+  type SpreadsheetSheetData,
+  type SpreadsheetWorkbookData,
+} from '../lib/spreadsheet'
 
-const MAX_IMPORT_QUESTIONS = 500
-
-/** Parse questions from an uploaded .xlsx or .csv questionnaire spreadsheet. */
-export async function parseQuestionsFromSpreadsheet(
-  file: File,
-): Promise<ParsedQuestionInput[]> {
-  const XLSX = await import('xlsx')
-  const buffer = await file.arrayBuffer()
-  const workbook = XLSX.read(buffer, { type: 'array' })
-  const firstSheetName = workbook.SheetNames[0]
-  if (!firstSheetName) {
-    throw new Error('The spreadsheet contains no sheets.')
-  }
-
-  const sheet = workbook.Sheets[firstSheetName]
-  if (!sheet) {
-    throw new Error('Unable to read the first sheet of the spreadsheet.')
-  }
-
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: '',
-  })
-
-  if (rows.length === 0) {
-    throw new Error('No rows found in the uploaded spreadsheet.')
-  }
-
-  const parsed: ParsedQuestionInput[] = []
-
-  for (const row of rows) {
-    const entries = Object.entries(row)
-    const questionEntry = entries.find(([key]) =>
-      /question|prompt|requirement|control/i.test(key),
-    )
-    const sectionEntry = entries.find(([key]) =>
-      /section|category|domain|topic/i.test(key),
-    )
-
-    const fallbackEntry = entries.find(
-      ([, val]) => typeof val === 'string' && val.trim().length >= 3,
-    )
-
-    const rawQuestion = String(
-      questionEntry?.[1] ?? fallbackEntry?.[1] ?? '',
-    ).trim()
-    const rawSection = sectionEntry ? String(sectionEntry[1]).trim() : ''
-
-    if (rawQuestion.length >= 3) {
-      parsed.push({
-        sectionName: rawSection.length > 0 ? rawSection.slice(0, 120) : null,
-        questionText: rawQuestion,
-      })
-    }
-
-    if (parsed.length >= MAX_IMPORT_QUESTIONS) {
-      break
-    }
-  }
-
-  if (parsed.length === 0) {
-    throw new Error(
-      'No valid questions found. Include a "Question" column with at least 3 characters per row.',
-    )
-  }
-
-  return parsed
-}
+const questionnaireMetaSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Questionnaire title is required.')
+    .max(200, 'Title must be at most 200 characters.'),
+  customerName: z
+    .string()
+    .trim()
+    .max(120, 'Customer name must be at most 120 characters.')
+    .optional(),
+  dueDate: z.string().optional(),
+})
 
 /** List questionnaires for the active organization with answer status summaries. */
 export async function listQuestionnaires(
@@ -106,6 +68,7 @@ export async function listQuestionnaires(
   const { data: questions, error: qError } = await supabase
     .from('questionnaire_questions')
     .select('id, questionnaire_id')
+    .eq('organization_id', organizationId)
     .in('questionnaire_id', questionnaireIds)
 
   if (qError) {
@@ -119,6 +82,7 @@ export async function listQuestionnaires(
     const { data: answers, error: aError } = await supabase
       .from('questionnaire_answers')
       .select('question_id, approval_status')
+      .eq('organization_id', organizationId)
       .in('question_id', questionIds)
 
     if (aError) {
@@ -167,12 +131,36 @@ export interface CreateQuestionnaireInput {
   questions: ParsedQuestionInput[]
 }
 
-/** Create a questionnaire with ordered questions and initial missing-evidence answer records. */
+/** Create a questionnaire with ordered questions and initial NEEDS_EVIDENCE answer records. */
 export async function createQuestionnaire(
   input: CreateQuestionnaireInput,
 ): Promise<Questionnaire> {
-  if (input.questions.length === 0) {
-    throw new Error('Add at least one question before creating a questionnaire.')
+  const metaValidation = questionnaireMetaSchema.safeParse({
+    title: input.title,
+    customerName: input.customerName,
+    dueDate: input.dueDate,
+  })
+  if (!metaValidation.success) {
+    throw new Error(
+      metaValidation.error.issues[0]?.message ?? 'Invalid questionnaire details.',
+    )
+  }
+
+  const cleanQuestions = input.questions.map((q) => {
+    const parsedText = questionTextSchema.safeParse(q.questionText)
+    if (!parsedText.success) {
+      throw new Error(
+        parsedText.error.issues[0]?.message ?? 'Invalid question text.',
+      )
+    }
+    return {
+      sectionName: q.sectionName?.trim() ? q.sectionName.trim().slice(0, 120) : null,
+      questionText: parsedText.data,
+    }
+  })
+
+  if (cleanQuestions.length === 0) {
+    throw new Error('Add at least one valid question before creating a questionnaire.')
   }
 
   const supabase = requireSupabaseClient()
@@ -182,9 +170,9 @@ export async function createQuestionnaire(
     .insert({
       organization_id: input.organizationId,
       created_by: input.userId,
-      title: input.title.trim(),
-      customer_name: input.customerName?.trim() || null,
-      due_date: input.dueDate || null,
+      title: metaValidation.data.title,
+      customer_name: metaValidation.data.customerName || null,
+      due_date: metaValidation.data.dueDate || null,
       source_file_name: input.sourceFileName ?? null,
       status: 'draft',
     })
@@ -195,12 +183,12 @@ export async function createQuestionnaire(
     throw new Error(qError?.message ?? 'Failed to create questionnaire.')
   }
 
-  const questionRows = input.questions.map((q, index) => ({
+  const questionRows = cleanQuestions.map((q, index) => ({
     organization_id: input.organizationId,
     questionnaire_id: questionnaire.id,
     question_index: index + 1,
     section_name: q.sectionName,
-    question_text: q.questionText.trim(),
+    question_text: q.questionText,
   }))
 
   const { data: insertedQuestions, error: itemsError } = await supabase
@@ -209,7 +197,11 @@ export async function createQuestionnaire(
     .select('*')
 
   if (itemsError || !insertedQuestions) {
-    await supabase.from('questionnaires').delete().eq('id', questionnaire.id)
+    await supabase
+      .from('questionnaires')
+      .delete()
+      .eq('id', questionnaire.id)
+      .eq('organization_id', input.organizationId)
     throw new Error(itemsError?.message ?? 'Failed to save questions.')
   }
 
@@ -229,7 +221,9 @@ export async function createQuestionnaire(
     .insert(initialAnswers)
 
   if (ansError) {
-    throw new Error(`Questions saved, but answer initialization failed: ${ansError.message}`)
+    throw new Error(
+      `Questions saved, but answer initialization failed: ${ansError.message}`,
+    )
   }
 
   await recordAuditEvent({
@@ -308,6 +302,190 @@ export async function getQuestionnaireDetail(
   }
 }
 
+/** Update questionnaire status or metadata (enforced by org RLS). */
+export async function updateQuestionnaireStatus(
+  organizationId: string,
+  questionnaireId: string,
+  actorUserId: string,
+  status: QuestionnaireStatus,
+): Promise<Questionnaire> {
+  const supabase = requireSupabaseClient()
+  const { data, error } = await supabase
+    .from('questionnaires')
+    .update({ status })
+    .eq('id', questionnaireId)
+    .eq('organization_id', organizationId)
+    .select('*')
+    .single()
+
+  if (error || !data) {
+    throw new Error(error?.message ?? 'Failed to update questionnaire status.')
+  }
+
+  await recordAuditEvent({
+    organizationId,
+    actorUserId,
+    action: 'questionnaire.updated',
+    entityType: 'questionnaire',
+    entityId: questionnaireId,
+    metadata: { status },
+  })
+
+  return data
+}
+
+/** Add a new question to an existing questionnaire and initialize its answer as NEEDS_EVIDENCE. */
+export async function addQuestionToQuestionnaire(input: {
+  organizationId: string
+  questionnaireId: string
+  userId: string
+  questionText: string
+  sectionName?: string | null
+}): Promise<QuestionWithAnswer> {
+  const parsedText = questionTextSchema.safeParse(input.questionText)
+  if (!parsedText.success) {
+    throw new Error(
+      parsedText.error.issues[0]?.message ?? 'Invalid question text.',
+    )
+  }
+
+  const supabase = requireSupabaseClient()
+  const { data: existing, error: maxErr } = await supabase
+    .from('questionnaire_questions')
+    .select('question_index')
+    .eq('questionnaire_id', input.questionnaireId)
+    .eq('organization_id', input.organizationId)
+    .order('question_index', { ascending: false })
+    .limit(1)
+
+  if (maxErr) {
+    throw new Error(maxErr.message)
+  }
+
+  const nextIndex = (existing?.[0]?.question_index ?? 0) + 1
+  const cleanSection = input.sectionName?.trim()
+    ? input.sectionName.trim().slice(0, 120)
+    : null
+
+  const { data: question, error: qErr } = await supabase
+    .from('questionnaire_questions')
+    .insert({
+      organization_id: input.organizationId,
+      questionnaire_id: input.questionnaireId,
+      question_index: nextIndex,
+      section_name: cleanSection,
+      question_text: parsedText.data,
+    })
+    .select('*')
+    .single()
+
+  if (qErr || !question) {
+    throw new Error(qErr?.message ?? 'Failed to add question.')
+  }
+
+  const { data: answer, error: aErr } = await supabase
+    .from('questionnaire_answers')
+    .insert({
+      organization_id: input.organizationId,
+      question_id: question.id,
+      answer_text: null,
+      approval_status: 'missing_evidence',
+      source: 'manual',
+      evidence_document_ids: [],
+      evidence_excerpts: [],
+      drafted_by: input.userId,
+    })
+    .select('*')
+    .single()
+
+  if (aErr) {
+    throw new Error(aErr.message)
+  }
+
+  await recordAuditEvent({
+    organizationId: input.organizationId,
+    actorUserId: input.userId,
+    action: 'question.created',
+    entityType: 'questionnaire_question',
+    entityId: question.id,
+    metadata: { questionnaire_id: input.questionnaireId },
+  })
+
+  return { question, answer }
+}
+
+/** Update an existing question's text and optional section name. */
+export async function updateQuestionnaireQuestion(input: {
+  organizationId: string
+  questionId: string
+  userId: string
+  questionText: string
+  sectionName?: string | null
+}): Promise<QuestionnaireQuestion> {
+  const parsedText = questionTextSchema.safeParse(input.questionText)
+  if (!parsedText.success) {
+    throw new Error(
+      parsedText.error.issues[0]?.message ?? 'Invalid question text.',
+    )
+  }
+
+  const cleanSection = input.sectionName?.trim()
+    ? input.sectionName.trim().slice(0, 120)
+    : null
+
+  const supabase = requireSupabaseClient()
+  const { data, error } = await supabase
+    .from('questionnaire_questions')
+    .update({
+      question_text: parsedText.data,
+      section_name: cleanSection,
+    })
+    .eq('id', input.questionId)
+    .eq('organization_id', input.organizationId)
+    .select('*')
+    .single()
+
+  if (error || !data) {
+    throw new Error(error?.message ?? 'Failed to update question.')
+  }
+
+  await recordAuditEvent({
+    organizationId: input.organizationId,
+    actorUserId: input.userId,
+    action: 'question.updated',
+    entityType: 'questionnaire_question',
+    entityId: data.id,
+  })
+
+  return data
+}
+
+/** Delete an individual question and its associated answer. */
+export async function deleteQuestionnaireQuestion(input: {
+  organizationId: string
+  questionId: string
+  userId: string
+}): Promise<void> {
+  const supabase = requireSupabaseClient()
+  const { error } = await supabase
+    .from('questionnaire_questions')
+    .delete()
+    .eq('id', input.questionId)
+    .eq('organization_id', input.organizationId)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  await recordAuditEvent({
+    organizationId: input.organizationId,
+    actorUserId: input.userId,
+    action: 'question.deleted',
+    entityType: 'questionnaire_question',
+    entityId: input.questionId,
+  })
+}
+
 export interface SaveAnswerInput {
   organizationId: string
   questionId: string
@@ -315,28 +493,35 @@ export interface SaveAnswerInput {
   answerText: string
   approvalStatus: AnswerApprovalStatus
   evidenceDocumentIds: string[]
+  availableOrgEvidenceIds: string[]
   evidenceExcerpts?: EvidenceExcerpt[]
 }
 
-/** Save or approve a questionnaire answer with explicit evidence grounding checks. */
+/** Save or approve a questionnaire answer with explicit org-scoped evidence grounding checks. */
 export async function saveQuestionAnswer(
   input: SaveAnswerInput,
 ): Promise<QuestionnaireAnswer> {
   const trimmedAnswer = input.answerText.trim()
 
+  // Never trust or invent evidence IDs outside the active organization's verified docs
+  const allowedEvidenceSet = new Set(input.availableOrgEvidenceIds)
+  const verifiedDocIds = Array.from(
+    new Set(input.evidenceDocumentIds.filter((id) => allowedEvidenceSet.has(id))),
+  )
+
   if (input.approvalStatus === 'approved') {
     if (trimmedAnswer.length === 0) {
       throw new Error('Cannot approve an empty answer.')
     }
-    if (input.evidenceDocumentIds.length === 0) {
+    if (verifiedDocIds.length === 0) {
       throw new Error(
-        'Cannot approve an answer without at least one supporting evidence document.',
+        'Cannot approve an unsupported answer. Link at least one evidence document or mark it NEEDS_EVIDENCE.',
       )
     }
   }
 
   const effectiveStatus: AnswerApprovalStatus =
-    input.evidenceDocumentIds.length === 0 && trimmedAnswer.length === 0
+    verifiedDocIds.length === 0 && trimmedAnswer.length === 0
       ? 'missing_evidence'
       : input.approvalStatus
 
@@ -352,8 +537,10 @@ export async function saveQuestionAnswer(
         answer_text: trimmedAnswer.length > 0 ? trimmedAnswer : null,
         approval_status: effectiveStatus,
         source: 'manual',
-        evidence_document_ids: input.evidenceDocumentIds,
-        evidence_excerpts: input.evidenceExcerpts ?? [],
+        evidence_document_ids: verifiedDocIds,
+        evidence_excerpts: (input.evidenceExcerpts ?? []).filter((ex) =>
+          allowedEvidenceSet.has(ex.document_id),
+        ),
         drafted_by: input.userId,
         approved_by: isApproving ? input.userId : null,
         approved_at: isApproving ? new Date().toISOString() : null,
@@ -375,7 +562,7 @@ export async function saveQuestionAnswer(
     entityId: data.id,
     metadata: {
       approval_status: effectiveStatus,
-      evidence_count: input.evidenceDocumentIds.length,
+      evidence_count: verifiedDocIds.length,
     },
   })
 
@@ -406,6 +593,46 @@ export async function deleteQuestionnaire(
     entityType: 'questionnaire',
     entityId: questionnaireId,
   })
+}
+
+/** Export questionnaire questions, answers, statuses, and evidence refs to an Excel (.xlsx) file in original order. */
+export async function exportQuestionnaireToExcel(params: {
+  organizationId: string
+  actorUserId: string
+  questionnaire: Questionnaire
+  items: QuestionWithAnswer[]
+  evidenceDocs: EvidenceDocument[]
+}): Promise<string> {
+  const { fileName, workbookBytes } = await buildQuestionnaireExportWorkbook({
+    questionnaire: params.questionnaire,
+    items: params.items,
+    evidenceDocs: params.evidenceDocs,
+  })
+
+  const blob = new Blob([workbookBytes as BlobPart], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+
+  await recordAuditEvent({
+    organizationId: params.organizationId,
+    actorUserId: params.actorUserId,
+    action: 'questionnaire.exported',
+    entityType: 'questionnaire',
+    entityId: params.questionnaire.id,
+    metadata: {
+      question_count: params.items.length,
+    },
+  })
+
+  return fileName
 }
 
 export interface ServerAiDraftStatus {

@@ -1,6 +1,19 @@
-import { ArrowLeft, CheckCircle2, FileText, Sparkles } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FileText,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { EmptyState } from '../../components/shared/EmptyState'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { Alert } from '../../components/ui/Alert'
 import { Badge, type BadgeTone } from '../../components/ui/Badge'
@@ -12,22 +25,32 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import { Spinner } from '../../components/ui/Spinner'
 import { Textarea } from '../../components/ui/Textarea'
 import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
 import { cn, formatDate } from '../../lib/utils'
-import { listEvidenceDocuments } from '../../services/evidenceService'
 import {
+  getEvidenceSignedUrl,
+  listEvidenceDocuments,
+} from '../../services/evidenceService'
+import {
+  addQuestionToQuestionnaire,
+  deleteQuestionnaireQuestion,
+  exportQuestionnaireToExcel,
   getQuestionnaireDetail,
   getServerAiDraftStatus,
   saveQuestionAnswer,
+  updateQuestionnaireQuestion,
+  updateQuestionnaireStatus,
 } from '../../services/questionnaireService'
 import type {
   AnswerApprovalStatus,
   EvidenceDocument,
   Questionnaire,
+  QuestionnaireStatus,
   QuestionWithAnswer,
 } from '../../types/domain'
 
@@ -35,11 +58,13 @@ const APPROVAL_BADGE: Record<
   AnswerApprovalStatus,
   { label: string; tone: BadgeTone }
 > = {
-  missing_evidence: { label: 'Missing evidence', tone: 'warning' },
+  missing_evidence: { label: 'NEEDS_EVIDENCE', tone: 'warning' },
   draft: { label: 'Draft', tone: 'neutral' },
-  needs_review: { label: 'Needs review', tone: 'info' },
+  needs_review: { label: 'Pending review', tone: 'info' },
   approved: { label: 'Approved', tone: 'success' },
 }
+
+type StatusFilter = 'all' | AnswerApprovalStatus
 
 export function QuestionnaireDetailPage() {
   const { questionnaireId } = useParams<{ questionnaireId: string }>()
@@ -62,12 +87,39 @@ export function QuestionnaireDetailPage() {
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(
     null,
   )
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [questionSearch, setQuestionSearch] = useState('')
+  const [evidenceSearch, setEvidenceSearch] = useState('')
+
+  // Add Question inline state
+  const [showAddQuestion, setShowAddQuestion] = useState(false)
+  const [newQuestionText, setNewQuestionText] = useState('')
+  const [newSectionName, setNewSectionName] = useState('')
+  const [addingQuestion, setAddingQuestion] = useState(false)
+  const [questionActionError, setQuestionActionError] = useState<string | null>(
+    null,
+  )
+
+  // Edit / Delete selected question state
+  const [isEditingQuestion, setIsEditingQuestion] = useState(false)
+  const [editQuestionText, setEditQuestionText] = useState('')
+  const [editSectionName, setEditSectionName] = useState('')
+  const [savingQuestionEdit, setSavingQuestionEdit] = useState(false)
+  const [confirmDeleteQuestion, setConfirmDeleteQuestion] = useState(false)
+  const [deletingQuestion, setDeletingQuestion] = useState(false)
+
+  // Answer editor state
   const [answerText, setAnswerText] = useState('')
   const [selectedDocIds, setSelectedDocIds] = useState<string[]>([])
-  const [saving, setSaving] = useState(false)
+  const [savingAnswer, setSavingAnswer] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [aiNotice, setAiNotice] = useState<string | null>(null)
+
+  // Header status & export state
+  const [updatingStatus, setUpdatingStatus] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [headerNotice, setHeaderNotice] = useState<string | null>(null)
 
   const activeOrgId = activeOrganization?.id ?? ''
   const requestKey =
@@ -121,22 +173,53 @@ export function QuestionnaireDetailPage() {
     () => (detailState.key === requestKey ? detailState.items : []),
     [detailState.key, detailState.items, requestKey],
   )
-  const evidenceDocs =
-    detailState.key === requestKey ? detailState.evidenceDocs : []
+  const evidenceDocs = useMemo(
+    () => (detailState.key === requestKey ? detailState.evidenceDocs : []),
+    [detailState.key, detailState.evidenceDocs, requestKey],
+  )
   const error = detailState.key === requestKey ? detailState.error : null
+
+  const filteredItems = useMemo(() => {
+    const query = questionSearch.trim().toLowerCase()
+    return items.filter(({ question, answer }) => {
+      const status: AnswerApprovalStatus =
+        answer?.approval_status ?? 'missing_evidence'
+      if (statusFilter !== 'all' && status !== statusFilter) {
+        return false
+      }
+      if (!query) return true
+      return (
+        question.question_text.toLowerCase().includes(query) ||
+        (question.section_name?.toLowerCase().includes(query) ?? false)
+      )
+    })
+  }, [items, statusFilter, questionSearch])
+
+  const filteredEvidenceDocs = useMemo(() => {
+    const query = evidenceSearch.trim().toLowerCase()
+    if (!query) return evidenceDocs
+    return evidenceDocs.filter(
+      (doc) =>
+        doc.title.toLowerCase().includes(query) ||
+        doc.file_name.toLowerCase().includes(query),
+    )
+  }, [evidenceDocs, evidenceSearch])
 
   const selectedItem = useMemo(
     () => items.find((i) => i.question.id === selectedQuestionId) ?? null,
     [items, selectedQuestionId],
   )
 
-  const selectQuestion = (item: QuestionWithAnswer) => {
-    setSelectedQuestionId(item.question.id)
-    setAnswerText(item.answer?.answer_text ?? '')
-    setSelectedDocIds(item.answer?.evidence_document_ids ?? [])
+  const selectQuestion = (item: QuestionWithAnswer | null) => {
+    setSelectedQuestionId(item?.question.id ?? null)
+    setAnswerText(item?.answer?.answer_text ?? '')
+    setSelectedDocIds(item?.answer?.evidence_document_ids ?? [])
     setSaveError(null)
     setSaveMessage(null)
     setAiNotice(null)
+    setIsEditingQuestion(false)
+    setConfirmDeleteQuestion(false)
+    setQuestionActionError(null)
   }
 
   const toggleEvidenceDoc = (docId: string) => {
@@ -147,13 +230,153 @@ export function QuestionnaireDetailPage() {
     )
   }
 
-  const handleSave = async (targetStatus: AnswerApprovalStatus) => {
+  const handleStatusUpdate = async (nextStatus: QuestionnaireStatus) => {
+    if (!activeOrganization || !user || !questionnaire) return
+    setUpdatingStatus(true)
+    setHeaderNotice(null)
+    setQuestionActionError(null)
+    try {
+      const updated = await updateQuestionnaireStatus(
+        activeOrganization.id,
+        questionnaire.id,
+        user.id,
+        nextStatus,
+      )
+      setDetailState((prev) => ({ ...prev, questionnaire: updated }))
+      setHeaderNotice(`Questionnaire marked ${nextStatus.replace('_', ' ')}.`)
+    } catch (err) {
+      setQuestionActionError(
+        err instanceof Error ? err.message : 'Unable to update status.',
+      )
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
+  const handleExportExcel = async () => {
+    if (!activeOrganization || !user || !questionnaire) return
+    setExporting(true)
+    setHeaderNotice(null)
+    setQuestionActionError(null)
+    try {
+      const fileName = await exportQuestionnaireToExcel({
+        organizationId: activeOrganization.id,
+        actorUserId: user.id,
+        questionnaire,
+        items,
+        evidenceDocs,
+      })
+      setHeaderNotice(`Exported ${fileName}.`)
+    } catch (err) {
+      setQuestionActionError(
+        err instanceof Error ? err.message : 'Excel export failed.',
+      )
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleAddQuestion = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!activeOrganization || !user || !questionnaire) return
+    setAddingQuestion(true)
+    setQuestionActionError(null)
+    try {
+      const created = await addQuestionToQuestionnaire({
+        organizationId: activeOrganization.id,
+        questionnaireId: questionnaire.id,
+        userId: user.id,
+        questionText: newQuestionText,
+        sectionName: newSectionName || null,
+      })
+      setDetailState((prev) => ({
+        ...prev,
+        items: [...prev.items, created],
+      }))
+      setNewQuestionText('')
+      setNewSectionName('')
+      setShowAddQuestion(false)
+      selectQuestion(created)
+    } catch (err) {
+      setQuestionActionError(
+        err instanceof Error ? err.message : 'Failed to add question.',
+      )
+    } finally {
+      setAddingQuestion(false)
+    }
+  }
+
+  const startEditQuestion = () => {
+    if (!selectedItem) return
+    setEditQuestionText(selectedItem.question.question_text)
+    setEditSectionName(selectedItem.question.section_name ?? '')
+    setIsEditingQuestion(true)
+    setConfirmDeleteQuestion(false)
+    setQuestionActionError(null)
+  }
+
+  const handleSaveQuestionEdit = async (event: FormEvent) => {
+    event.preventDefault()
     if (!activeOrganization || !user || !selectedItem) return
-    setSaving(true)
+    setSavingQuestionEdit(true)
+    setQuestionActionError(null)
+    try {
+      const updatedQ = await updateQuestionnaireQuestion({
+        organizationId: activeOrganization.id,
+        questionId: selectedItem.question.id,
+        userId: user.id,
+        questionText: editQuestionText,
+        sectionName: editSectionName || null,
+      })
+      setDetailState((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.question.id === updatedQ.id
+            ? { ...item, question: updatedQ }
+            : item,
+        ),
+      }))
+      setIsEditingQuestion(false)
+    } catch (err) {
+      setQuestionActionError(
+        err instanceof Error ? err.message : 'Failed to update question.',
+      )
+    } finally {
+      setSavingQuestionEdit(false)
+    }
+  }
+
+  const handleDeleteQuestion = async () => {
+    if (!activeOrganization || !user || !selectedItem) return
+    setDeletingQuestion(true)
+    setQuestionActionError(null)
+    const targetId = selectedItem.question.id
+    try {
+      await deleteQuestionnaireQuestion({
+        organizationId: activeOrganization.id,
+        questionId: targetId,
+        userId: user.id,
+      })
+      const remaining = items.filter((item) => item.question.id !== targetId)
+      setDetailState((prev) => ({ ...prev, items: remaining }))
+      selectQuestion(remaining[0] ?? null)
+    } catch (err) {
+      setQuestionActionError(
+        err instanceof Error ? err.message : 'Failed to delete question.',
+      )
+    } finally {
+      setDeletingQuestion(false)
+    }
+  }
+
+  const handleSaveAnswer = async (targetStatus: AnswerApprovalStatus) => {
+    if (!activeOrganization || !user || !selectedItem) return
+    setSavingAnswer(true)
     setSaveError(null)
     setSaveMessage(null)
 
     try {
+      const availableOrgEvidenceIds = evidenceDocs.map((d) => d.id)
       const excerpts = evidenceDocs
         .filter((d) => selectedDocIds.includes(d.id))
         .map((d) => ({
@@ -169,6 +392,7 @@ export function QuestionnaireDetailPage() {
         answerText,
         approvalStatus: targetStatus,
         evidenceDocumentIds: selectedDocIds,
+        availableOrgEvidenceIds,
         evidenceExcerpts: excerpts,
       })
 
@@ -181,17 +405,33 @@ export function QuestionnaireDetailPage() {
         ),
       }))
 
-      setSaveMessage(
-        targetStatus === 'approved'
-          ? 'Answer approved with linked evidence.'
-          : 'Answer saved.',
-      )
+      if (updatedAnswer.approval_status === 'approved') {
+        setSaveMessage('Answer approved with verified organization evidence.')
+      } else if (updatedAnswer.approval_status === 'missing_evidence') {
+        setSaveMessage('Marked as NEEDS_EVIDENCE.')
+      } else if (updatedAnswer.approval_status === 'needs_review') {
+        setSaveMessage('Marked as Pending review.')
+      } else {
+        setSaveMessage('Draft answer saved.')
+      }
     } catch (err) {
       setSaveError(
         err instanceof Error ? err.message : 'Unable to save answer.',
       )
     } finally {
-      setSaving(false)
+      setSavingAnswer(false)
+    }
+  }
+
+  const handlePreviewEvidence = async (doc: EvidenceDocument) => {
+    setSaveError(null)
+    try {
+      const url = await getEvidenceSignedUrl(doc.storage_path, 60)
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Unable to open evidence file.',
+      )
     }
   }
 
@@ -226,6 +466,24 @@ export function QuestionnaireDetailPage() {
 
   const currentStatus: AnswerApprovalStatus =
     selectedItem?.answer?.approval_status ?? 'missing_evidence'
+  const validDocIdSet = new Set(evidenceDocs.map((d) => d.id))
+  const validSelectedDocCount = selectedDocIds.filter((id) =>
+    validDocIdSet.has(id),
+  ).length
+
+  const statusCounts = items.reduce(
+    (acc, { answer }) => {
+      const st = answer?.approval_status ?? 'missing_evidence'
+      acc[st] += 1
+      return acc
+    },
+    {
+      missing_evidence: 0,
+      draft: 0,
+      needs_review: 0,
+      approved: 0,
+    },
+  )
 
   return (
     <div>
@@ -241,75 +499,314 @@ export function QuestionnaireDetailPage() {
 
       <PageHeader
         title={questionnaire.title}
-        description={`${questionnaire.customer_name ? `${questionnaire.customer_name} · ` : ''}${items.length} questions · Created ${formatDate(questionnaire.created_at)}`}
+        description={`${questionnaire.customer_name ? `${questionnaire.customer_name} · ` : ''}${items.length} questions · ${statusCounts.approved} approved · Created ${formatDate(questionnaire.created_at)}`}
+        actions={
+          <>
+            <select
+              aria-label="Questionnaire status"
+              disabled={updatingStatus}
+              value={questionnaire.status}
+              onChange={(e) =>
+                handleStatusUpdate(e.target.value as QuestionnaireStatus)
+              }
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
+            >
+              <option value="draft">Draft</option>
+              <option value="in_review">In review</option>
+              <option value="completed">Completed</option>
+              <option value="archived">Archived</option>
+            </select>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={exporting}
+              disabled={items.length === 0}
+              onClick={handleExportExcel}
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export Excel</span>
+            </Button>
+          </>
+        }
       />
+
+      {headerNotice && (
+        <Alert tone="success" className="mb-4">
+          {headerNotice}
+        </Alert>
+      )}
+      {questionActionError && (
+        <Alert tone="error" className="mb-4">
+          {questionActionError}
+        </Alert>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Question List */}
         <Card className="lg:col-span-5">
-          <CardHeader>
-            <CardTitle>Questions ({items.length})</CardTitle>
-            <CardDescription>
-              Unsupported questions remain flagged as missing evidence.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="max-h-[70vh] overflow-y-auto p-2">
-            <ul className="space-y-1">
-              {items.map((item) => {
-                const { question, answer } = item
-                const status: AnswerApprovalStatus =
-                  answer?.approval_status ?? 'missing_evidence'
-                const meta = APPROVAL_BADGE[status]
-                const isSelected = question.id === selectedQuestionId
+          <CardHeader className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle>Questions ({items.length})</CardTitle>
+                <CardDescription>
+                  Unsupported items stay flagged as NEEDS_EVIDENCE.
+                </CardDescription>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowAddQuestion((prev) => !prev)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add</span>
+              </Button>
+            </div>
 
-                return (
-                  <li key={question.id}>
-                    <button
-                      type="button"
-                      onClick={() => selectQuestion(item)}
-                      className={cn(
-                        'w-full rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer',
-                        isSelected
-                          ? 'border-slate-300 bg-slate-50'
-                          : 'border-transparent hover:bg-slate-50/70',
-                      )}
-                    >
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-slate-400">
-                          Q{question.question_index}
-                          {question.section_name
-                            ? ` · ${question.section_name}`
-                            : ''}
-                        </span>
-                        <Badge tone={meta.tone}>{meta.label}</Badge>
-                      </div>
-                      <p className="line-clamp-2 text-xs font-medium text-slate-800">
-                        {question.question_text}
-                      </p>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            {showAddQuestion && (
+              <form
+                onSubmit={handleAddQuestion}
+                className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3"
+              >
+                <div>
+                  <Label htmlFor="new-q-section">Section (optional)</Label>
+                  <Input
+                    id="new-q-section"
+                    placeholder="Access Control"
+                    value={newSectionName}
+                    onChange={(e) => setNewSectionName(e.target.value)}
+                    className="mt-1 h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="new-q-text">Question *</Label>
+                  <Textarea
+                    id="new-q-text"
+                    rows={2}
+                    placeholder="Describe your MFA policy..."
+                    value={newQuestionText}
+                    onChange={(e) => setNewQuestionText(e.target.value)}
+                    className="mt-1 min-h-16 text-xs"
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAddQuestion(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" loading={addingQuestion}>
+                    Save question
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                type="search"
+                placeholder="Filter questions or sections..."
+                value={questionSearch}
+                onChange={(e) => setQuestionSearch(e.target.value)}
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  ['all', `All (${items.length})`],
+                  [
+                    'missing_evidence',
+                    `NEEDS_EVIDENCE (${statusCounts.missing_evidence})`,
+                  ],
+                  ['draft', `Draft (${statusCounts.draft})`],
+                  ['needs_review', `Pending (${statusCounts.needs_review})`],
+                  ['approved', `Approved (${statusCounts.approved})`],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setStatusFilter(value)}
+                  className={cn(
+                    'rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                    statusFilter === value
+                      ? 'bg-navy-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </CardHeader>
+
+          <CardContent className="max-h-[65vh] overflow-y-auto p-2">
+            {filteredItems.length === 0 ? (
+              <div className="p-4">
+                <EmptyState
+                  icon={FileText}
+                  title="No matching questions"
+                  description={
+                    items.length === 0
+                      ? 'Add your first question above.'
+                      : 'Adjust your status filter or search query.'
+                  }
+                />
+              </div>
+            ) : (
+              <ul className="space-y-1">
+                {filteredItems.map((item) => {
+                  const { question, answer } = item
+                  const status: AnswerApprovalStatus =
+                    answer?.approval_status ?? 'missing_evidence'
+                  const meta = APPROVAL_BADGE[status]
+                  const isSelected = question.id === selectedQuestionId
+
+                  return (
+                    <li key={question.id}>
+                      <button
+                        type="button"
+                        onClick={() => selectQuestion(item)}
+                        className={cn(
+                          'w-full rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer',
+                          isSelected
+                            ? 'border-slate-300 bg-slate-50'
+                            : 'border-transparent hover:bg-slate-50/70',
+                        )}
+                      >
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-slate-400">
+                            Q{question.question_index}
+                            {question.section_name
+                              ? ` · ${question.section_name}`
+                              : ''}
+                          </span>
+                          <Badge tone={meta.tone}>{meta.label}</Badge>
+                        </div>
+                        <p className="line-clamp-2 text-xs font-medium text-slate-800">
+                          {question.question_text}
+                        </p>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </CardContent>
         </Card>
 
-        {/* Answer Editor */}
+        {/* Answer & Question Editor */}
         <Card className="lg:col-span-7">
           {selectedItem ? (
             <>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-500">
-                    Question {selectedItem.question.question_index}
-                  </span>
-                  <Badge tone={APPROVAL_BADGE[currentStatus].tone}>
-                    {APPROVAL_BADGE[currentStatus].label}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-slate-500">
+                      Question {selectedItem.question.question_index}
+                    </span>
+                    {selectedItem.question.section_name && (
+                      <Badge tone="neutral">
+                        {selectedItem.question.section_name}
+                      </Badge>
+                    )}
+                    <Badge tone={APPROVAL_BADGE[currentStatus].tone}>
+                      {APPROVAL_BADGE[currentStatus].label}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={startEditQuestion}
+                      aria-label="Edit question"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </Button>
+                    {confirmDeleteQuestion ? (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          loading={deletingQuestion}
+                          onClick={handleDeleteQuestion}
+                        >
+                          Confirm delete
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmDeleteQuestion(false)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmDeleteQuestion(true)}
+                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        aria-label="Delete question"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <CardTitle className="mt-2 text-base leading-snug">
-                  {selectedItem.question.question_text}
-                </CardTitle>
+
+                {isEditingQuestion ? (
+                  <form
+                    onSubmit={handleSaveQuestionEdit}
+                    className="mt-3 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
+                  >
+                    <div>
+                      <Label htmlFor="edit-q-section">Section (optional)</Label>
+                      <Input
+                        id="edit-q-section"
+                        value={editSectionName}
+                        onChange={(e) => setEditSectionName(e.target.value)}
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="edit-q-text">Question text *</Label>
+                      <Textarea
+                        id="edit-q-text"
+                        rows={3}
+                        value={editQuestionText}
+                        onChange={(e) => setEditQuestionText(e.target.value)}
+                        className="mt-1 text-xs"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setIsEditingQuestion(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        loading={savingQuestionEdit}
+                      >
+                        Save question
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <CardTitle className="mt-2 text-base leading-snug">
+                    {selectedItem.question.question_text}
+                  </CardTitle>
+                )}
               </CardHeader>
 
               <CardContent className="space-y-5">
@@ -322,7 +819,7 @@ export function QuestionnaireDetailPage() {
                 )}
 
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
                     <Label htmlFor="answer-editor">Response</Label>
                     <Button
                       variant="secondary"
@@ -344,14 +841,41 @@ export function QuestionnaireDetailPage() {
 
                 {/* Supporting Evidence Selector */}
                 <div>
-                  <Label>Supporting evidence documents</Label>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Select one or more documents from your Evidence Library. Approval requires at least one linked evidence document.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <Label>
+                        Supporting evidence ({validSelectedDocCount} linked)
+                      </Label>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Only documents from {activeOrganization?.name} are shown. Never invent unsupported claims.
+                      </p>
+                    </div>
+                    {evidenceDocs.length > 4 && (
+                      <div className="relative w-48">
+                        <Search className="pointer-events-none absolute left-2 top-2 h-3 w-3 text-slate-400" />
+                        <Input
+                          type="search"
+                          placeholder="Filter evidence..."
+                          value={evidenceSearch}
+                          onChange={(e) => setEvidenceSearch(e.target.value)}
+                          className="h-7 pl-7 text-[11px]"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {validSelectedDocCount === 0 && (
+                    <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        No supporting evidence linked. Unsupported answers cannot be approved and should remain marked <strong>NEEDS_EVIDENCE</strong>.
+                      </span>
+                    </div>
+                  )}
 
                   {evidenceDocs.length === 0 ? (
                     <div className="mt-2 rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
-                      No evidence documents uploaded yet.{' '}
+                      No evidence documents uploaded for this organization yet.{' '}
                       <Link
                         to="/evidence"
                         className="font-medium text-slate-900 underline"
@@ -362,27 +886,38 @@ export function QuestionnaireDetailPage() {
                     </div>
                   ) : (
                     <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5">
-                      {evidenceDocs.map((doc) => {
+                      {filteredEvidenceDocs.map((doc) => {
                         const checked = selectedDocIds.includes(doc.id)
                         return (
-                          <label
+                          <div
                             key={doc.id}
-                            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-slate-50"
+                            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-slate-50"
                           >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleEvidenceDoc(doc.id)}
-                              className="h-3.5 w-3.5 rounded border-slate-300 text-navy-900"
-                            />
-                            <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                            <span className="truncate font-medium text-slate-800">
-                              {doc.title}
-                            </span>
-                            <span className="ml-auto text-[11px] text-slate-400">
-                              {doc.file_name}
-                            </span>
-                          </label>
+                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleEvidenceDoc(doc.id)}
+                                className="h-3.5 w-3.5 rounded border-slate-300 text-navy-900"
+                              />
+                              <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              <span className="truncate font-medium text-slate-800">
+                                {doc.title}
+                              </span>
+                              <span className="ml-auto hidden truncate text-[11px] text-slate-400 sm:inline">
+                                {doc.file_name}
+                              </span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewEvidence(doc)}
+                              title={`Open ${doc.file_name}`}
+                              aria-label={`Open ${doc.file_name}`}
+                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         )
                       })}
                     </div>
@@ -395,33 +930,33 @@ export function QuestionnaireDetailPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      loading={saving}
-                      onClick={() => handleSave('draft')}
+                      loading={savingAnswer}
+                      onClick={() => handleSaveAnswer('draft')}
                     >
                       Save draft
                     </Button>
                     <Button
                       variant="secondary"
                       size="sm"
-                      loading={saving}
-                      onClick={() => handleSave('needs_review')}
+                      loading={savingAnswer}
+                      onClick={() => handleSaveAnswer('needs_review')}
                     >
-                      Mark needs review
+                      Pending review
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      loading={saving}
-                      onClick={() => handleSave('missing_evidence')}
+                      loading={savingAnswer}
+                      onClick={() => handleSaveAnswer('missing_evidence')}
                     >
-                      Mark missing evidence
+                      Mark NEEDS_EVIDENCE
                     </Button>
                   </div>
 
                   <Button
                     size="sm"
-                    loading={saving}
-                    onClick={() => handleSave('approved')}
+                    loading={savingAnswer}
+                    onClick={() => handleSaveAnswer('approved')}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Approve answer</span>
@@ -431,7 +966,7 @@ export function QuestionnaireDetailPage() {
             </>
           ) : (
             <CardContent className="py-12 text-center text-xs text-slate-500">
-              Select a question to view and edit its response.
+              Select a question to view and edit its response, or add a new question on the left.
             </CardContent>
           )}
         </Card>
