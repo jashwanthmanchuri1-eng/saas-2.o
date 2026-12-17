@@ -1,0 +1,137 @@
+import { lazy, Suspense, type ReactNode } from 'react'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { LoadingScreen } from '../components/shared/LoadingScreen'
+import { buttonVariants } from '../components/ui/buttonVariants'
+import { useAuth } from '../hooks/useAuth'
+import { ProtectedRoute } from './ProtectedRoute'
+
+const LoginPage = lazy(() =>
+  import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+)
+const SignupPage = lazy(() =>
+  import('../features/auth/SignupPage').then((m) => ({
+    default: m.SignupPage,
+  })),
+)
+const ForgotPasswordPage = lazy(() =>
+  import('../features/auth/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+)
+const ResetPasswordPage = lazy(() =>
+  import('../features/auth/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+)
+const DashboardPage = lazy(() =>
+  import('../features/dashboard/DashboardPage').then((m) => ({
+    default: m.DashboardPage,
+  })),
+)
+const EvidenceLibraryPage = lazy(() =>
+  import('../features/evidence/EvidenceLibraryPage').then((m) => ({
+    default: m.EvidenceLibraryPage,
+  })),
+)
+const OrganizationsPage = lazy(() =>
+  import('../features/organizations/OrganizationsPage').then((m) => ({
+    default: m.OrganizationsPage,
+  })),
+)
+const QuestionnairesPage = lazy(() =>
+  import('../features/questionnaires/QuestionnairesPage').then((m) => ({
+    default: m.QuestionnairesPage,
+  })),
+)
+const QuestionnaireDetailPage = lazy(() =>
+  import('../features/questionnaires/QuestionnaireDetailPage').then((m) => ({
+    default: m.QuestionnaireDetailPage,
+  })),
+)
+const SettingsPage = lazy(() =>
+  import('../features/settings/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
+  })),
+)
+
+function PublicAuthGate({ children }: { children: ReactNode }) {
+  const { session, loading } = useAuth()
+  if (!loading && session) {
+    return <Navigate to="/dashboard" replace />
+  }
+  return <>{children}</>
+}
+
+function NotFoundPage() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center">
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        404
+      </p>
+      <h1 className="mt-1 text-xl font-semibold text-slate-900">
+        Page not found
+      </h1>
+      <p className="mt-1 text-sm text-slate-500">
+        The requested route does not exist in ProofDesk.
+      </p>
+      <Link
+        to="/dashboard"
+        className={buttonVariants({ size: 'sm', className: 'mt-5' })}
+      >
+        Return to dashboard
+      </Link>
+    </div>
+  )
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<LoadingScreen label="Loading page..." />}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+          <Route
+            path="/login"
+            element={
+              <PublicAuthGate>
+                <LoginPage />
+              </PublicAuthGate>
+            }
+          />
+          <Route
+            path="/signup"
+            element={
+              <PublicAuthGate>
+                <SignupPage />
+              </PublicAuthGate>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicAuthGate>
+                <ForgotPasswordPage />
+              </PublicAuthGate>
+            }
+          />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/evidence" element={<EvidenceLibraryPage />} />
+            <Route path="/questionnaires" element={<QuestionnairesPage />} />
+            <Route
+              path="/questionnaires/:questionnaireId"
+              element={<QuestionnaireDetailPage />}
+            />
+            <Route path="/organizations" element={<OrganizationsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  )
+}
