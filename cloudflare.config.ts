@@ -13,5 +13,6 @@ export default defineConfig({
     assets: {
       notFoundHandling: "single-page-application",
     },
+    domains: ["khronax.online", "www.khronax.online"],
   },
 });
