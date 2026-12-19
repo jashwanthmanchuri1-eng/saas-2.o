@@ -1114,6 +1114,15 @@ export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url)
 
+    if (
+      url.hostname === 'www.khronax.online' &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      !url.pathname.startsWith('/api/')
+    ) {
+      url.hostname = 'khronax.online'
+      return Response.redirect(url.toString(), 301)
+    }
+
     if (url.pathname === '/api/ai/draft-answer') {
       if (request.method !== 'POST') {
         return jsonResponse({ error: 'Method not allowed.' }, 405)

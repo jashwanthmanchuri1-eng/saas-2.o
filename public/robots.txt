@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /evidence
+Disallow: /questionnaires
+Disallow: /organizations
+Disallow: /settings
+Disallow: /help
+Disallow: /api/
+
+Sitemap: https://khronax.online/sitemap.xml
