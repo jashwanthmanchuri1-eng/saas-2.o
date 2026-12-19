@@ -122,7 +122,7 @@ export function SettingsPage() {
           </CardHeader>
           <CardContent>
             {!activeOrganization || !user ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-neu-text">
                 No active organization selected.
               </p>
             ) : (
@@ -142,61 +142,63 @@ export function SettingsPage() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-slate-500" />
+              <Shield className="h-4 w-4 text-neu-accent" />
               <CardTitle>Security & AI controls</CardTitle>
             </div>
             <CardDescription>
               Active isolation and human-in-the-loop review boundaries.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-xs text-slate-600">
-            <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
-              <span>Tenant Row Level Security</span>
+          <CardContent className="space-y-3 text-xs text-neu-text">
+            <div className="inset flex items-center justify-between !px-3.5 !py-2.5">
+              <span className="font-medium text-neu-heading">Tenant Row Level Security</span>
               <Badge tone="success">Enforced in PostgreSQL</Badge>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
-              <span>Evidence storage bucket</span>
+            <div className="inset flex items-center justify-between !px-3.5 !py-2.5">
+              <span className="font-medium text-neu-heading">Evidence storage bucket</span>
               <Badge tone="info">Private (signed URLs)</Badge>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
-              <span>AI drafting boundary</span>
+            <div className="inset flex items-center justify-between !px-3.5 !py-2.5">
+              <span className="font-medium text-neu-heading">AI drafting boundary</span>
               <Badge tone="neutral">Server-side only</Badge>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
-              <span className="flex items-center gap-1.5">
-                <UserCheck className="h-3.5 w-3.5 text-slate-500" />
+            <div className="inset flex flex-wrap items-center justify-between gap-2 !px-3.5 !py-2.5">
+              <span className="flex shrink-0 items-center gap-1.5 font-medium text-neu-heading">
+                <UserCheck className="h-3.5 w-3.5 text-neu-accent" />
                 <span>Authenticated user</span>
               </span>
-              <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+              <span className="min-w-0 max-w-full truncate font-mono text-[11px] text-neu-heading">
                 {user?.email}
               </span>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-navy-800">
-              <span>Appearance theme</span>
-              <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-navy-900">
+            <div className="inset flex flex-wrap items-center justify-between gap-2 !px-3.5 !py-2.5">
+              <span className="font-medium text-neu-heading">Appearance theme</span>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setTheme('light')}
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                  aria-pressed={theme === 'light'}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                     theme === 'light'
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-neu-pink text-zinc-900 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
+                      : 'text-zinc-700 hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white'
                   }`}
                 >
-                  <Sun className="h-3 w-3" />
+                  <Sun className="h-3.5 w-3.5" />
                   <span>Light</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setTheme('dark')}
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                  aria-pressed={theme === 'dark'}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                     theme === 'dark'
-                      ? 'bg-sky-600 text-white'
-                      : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-neu-base text-pink-300 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
+                      : 'text-zinc-700 hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white'
                   }`}
                 >
-                  <Moon className="h-3 w-3" />
+                  <Moon className="h-3.5 w-3.5" />
                   <span>Dark</span>
                 </button>
               </div>

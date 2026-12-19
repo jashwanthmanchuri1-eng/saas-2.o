@@ -776,19 +776,62 @@ export async function listApprovedAnswerLibrary(
     .filter((item): item is NonNullable<typeof item> => item !== null)
 }
 
-export interface ServerAiDraftStatus {
-  available: boolean
-  message: string
+export interface ServerAiDraftResult {
+  status: 'needs_review' | 'missing_evidence'
+  draft_answer: string
+  cited_document_ids: string[]
+  reason: string
 }
 
 /**
- * Checks whether a server-side AI drafting Edge Function is configured.
- * AI drafting must run strictly server-side with grounded evidence and never auto-approve.
+ * Generates an evidence-grounded draft answer strictly via the server-side Worker (/api/ai/draft-answer).
+ * Never exposes AI API keys in the browser and never auto-approves AI output.
  */
-export function getServerAiDraftStatus(): ServerAiDraftStatus {
+export async function generateServerAiDraft(params: {
+  organizationId: string
+  questionText: string
+  sectionName?: string | null
+}): Promise<ServerAiDraftResult> {
+  const supabase = requireSupabaseClient()
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+
+  if (!session?.access_token) {
+    throw new Error('Sign in required to use Server AI drafting.')
+  }
+
+  const response = await fetch('/api/ai/draft-answer', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({
+      organization_id: params.organizationId,
+      question_text: params.questionText,
+      section_name: params.sectionName ?? undefined,
+    }),
+  })
+
+  const payload = (await response.json().catch(() => null)) as
+    | (Partial<ServerAiDraftResult> & { error?: string })
+    | null
+
+  if (!response.ok) {
+    throw new Error(
+      payload?.error ?? `Server AI request failed (${response.status}).`,
+    )
+  }
+
   return {
-    available: false,
-    message:
-      'Server-side AI drafting is not deployed yet. Deploy a Supabase Edge Function with your AI provider key in Supabase Secrets to generate grounded drafts (AI drafts remain unapproved until reviewed).',
+    status: payload?.status === 'needs_review' ? 'needs_review' : 'missing_evidence',
+    draft_answer: payload?.draft_answer ?? '',
+    cited_document_ids: Array.isArray(payload?.cited_document_ids)
+      ? payload.cited_document_ids
+      : [],
+    reason:
+      payload?.reason ??
+      'Review the generated response before saving or approving.',
   }
 }

@@ -1,27 +1,47 @@
 @import "tailwindcss";
 
-@theme {
-  --color-neu-base: #e8e8e8;
-  --color-neu-blue: #c8e0f4;
-  --color-neu-pink: #f5e0e8;
-  --color-neu-light: #ffffff;
-  --color-neu-dark: #d0d0d0;
-  --color-neu-accent: #7b68ee;
-  --color-neu-heading: #3f3f46;
-  --color-neu-text: #52525b;
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-neu-base: var(--neu-base);
+  --color-neu-blue: var(--neu-blue);
+  --color-neu-pink: var(--neu-pink);
+  --color-neu-yellow: var(--neu-yellow);
+  --color-neu-light: var(--neu-light);
+  --color-neu-dark: var(--neu-dark);
+  --color-neu-accent: var(--neu-accent);
+  --color-neu-heading: var(--neu-heading);
+  --color-neu-text: var(--neu-text);
   --font-sans: system-ui, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
-  --neu-base: #e8e8e8;
-  --neu-blue: #c8e0f4;
-  --neu-pink: #f5e0e8;
+  color-scheme: light;
+  --neu-base: #f8ece5;
+  --neu-pink: #fce2ec;
+  --neu-yellow: #fbf2d5;
+  --neu-blue: #fbf2d5;
   --neu-light: #ffffff;
-  --neu-dark: #d0d0d0;
-  --neu-accent: #7b68ee;
-  --neu-heading: #3f3f46;
-  --neu-text: #52525b;
+  --neu-dark: #decbc3;
+  --neu-accent: #c04877;
+  --neu-heading: #18181b;
+  --neu-text: #27272a;
+  --neu-canvas: linear-gradient(135deg, #fce2ec 0%, #fce2ec 46%, #fbf2d5 54%, #fbf2d5 100%);
+}
+
+.dark {
+  color-scheme: dark;
+  --neu-base: #231e23;
+  --neu-pink: #38252f;
+  --neu-yellow: #342c1e;
+  --neu-blue: #342c1e;
+  --neu-light: #312a31;
+  --neu-dark: #141014;
+  --neu-accent: #f472b6;
+  --neu-heading: #fafafa;
+  --neu-text: #e4e4e7;
+  --neu-canvas: linear-gradient(135deg, #291e26 0%, #291e26 46%, #262119 54%, #262119 100%);
 }
 
 @layer base {
@@ -35,8 +55,10 @@
 
   body {
     font-family: var(--font-sans);
-    background: var(--neu-base);
+    background: var(--neu-canvas);
+    background-attachment: fixed;
     color: var(--neu-text);
+    transition: background-color 200ms ease, color 200ms ease;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -82,6 +104,9 @@
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 3.5rem;
   min-height: 2.75rem;
   padding: 0.625rem 1.25rem;
@@ -149,8 +174,8 @@
 .progress__fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(145deg, #7b68ee, #9370db);
-  box-shadow: 0 0 10px rgba(123, 104, 238, 0.5);
+  background: linear-gradient(145deg, var(--neu-accent), #d97706);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--neu-accent) 45%, transparent);
 }
 
 .neu-input {

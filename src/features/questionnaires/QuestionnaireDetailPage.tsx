@@ -45,8 +45,8 @@ import {
   addQuestionToQuestionnaire,
   deleteQuestionnaireQuestion,
   exportQuestionnaireToExcel,
+  generateServerAiDraft,
   getQuestionnaireDetail,
-  getServerAiDraftStatus,
   listApprovedAnswerLibrary,
   saveQuestionAnswer,
   updateQuestionnaireQuestion,
@@ -121,6 +121,7 @@ export function QuestionnaireDetailPage() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [aiNotice, setAiNotice] = useState<string | null>(null)
+  const [generatingAiDraft, setGeneratingAiDraft] = useState(false)
   const [answerLibrary, setAnswerLibrary] = useState<ApprovedLibraryEntry[]>([])
 
   // Header status & export state
@@ -444,9 +445,37 @@ export function QuestionnaireDetailPage() {
     }
   }
 
-  const handleRequestAiDraft = () => {
-    const status = getServerAiDraftStatus()
-    setAiNotice(status.message)
+  const handleRequestAiDraft = async () => {
+    if (!activeOrganization || !selectedItem) return
+    setGeneratingAiDraft(true)
+    setAiNotice(null)
+    setSaveError(null)
+    try {
+      const result = await generateServerAiDraft({
+        organizationId: activeOrganization.id,
+        questionText: selectedItem.question.question_text,
+        sectionName: selectedItem.question.section_name,
+      })
+      if (result.status === 'needs_review') {
+        setAnswerText(result.draft_answer)
+        if (result.cited_document_ids.length > 0) {
+          setSelectedDocIds((prev) =>
+            Array.from(new Set([...prev, ...result.cited_document_ids])),
+          )
+        }
+        setAiNotice(
+          `${result.reason} AI output is never auto-approved — review carefully before saving.`,
+        )
+      } else {
+        setAiNotice(`NEEDS_EVIDENCE: ${result.reason}`)
+      }
+    } catch (err) {
+      setAiNotice(
+        err instanceof Error ? err.message : 'Unable to generate Server AI draft.',
+      )
+    } finally {
+      setGeneratingAiDraft(false)
+    }
   }
 
   if (loading) {
@@ -518,7 +547,7 @@ export function QuestionnaireDetailPage() {
               onChange={(e) =>
                 handleStatusUpdate(e.target.value as QuestionnaireStatus)
               }
-              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
+              className="neu-input h-9 px-3 text-xs font-medium text-neu-heading"
             >
               <option value="draft">Draft</option>
               <option value="in_review">In review</option>
@@ -641,10 +670,10 @@ export function QuestionnaireDetailPage() {
                   type="button"
                   onClick={() => setStatusFilter(value)}
                   className={cn(
-                    'rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                    'rounded-full px-3 py-1 text-[11px] font-semibold transition-all cursor-pointer',
                     statusFilter === value
-                      ? 'bg-navy-900 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                      ? 'bg-neu-pink text-neu-heading shadow-[inset_-2px_-2px_5px_var(--neu-light),inset_2px_2px_5px_var(--neu-dark)]'
+                      : 'text-neu-text hover:text-neu-heading',
                   )}
                 >
                   {label}
@@ -886,6 +915,7 @@ export function QuestionnaireDetailPage() {
                     <Button
                       variant="secondary"
                       size="sm"
+                      loading={generatingAiDraft}
                       onClick={handleRequestAiDraft}
                     >
                       <Sparkles className="h-3.5 w-3.5" />

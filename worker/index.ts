@@ -6,6 +6,36 @@ interface WorkerEnv {
   RAZORPAY_WEBHOOK_SECRET?: string
   SUPABASE_URL?: string
   SUPABASE_SERVICE_ROLE_KEY?: string
+  GEMINI_API_KEY?: string
+  OPENAI_API_KEY?: string
+  GROQ_API_KEY?: string
+}
+
+interface AiDraftAnswerBody {
+  organization_id?: unknown
+  question_text?: unknown
+  section_name?: unknown
+}
+
+interface SupabaseEvidenceRow {
+  id: string
+  title: string
+  file_name: string
+  mime_type: string
+  storage_path: string
+  description: string | null
+}
+
+interface SupabaseApprovedAnswerRow {
+  answer_text: string | null
+  question_id: string
+}
+
+interface AiDraftResultPayload {
+  status: 'needs_review' | 'missing_evidence'
+  draft_answer: string
+  cited_document_ids: string[]
+  reason: string
 }
 
 interface RazorpayWebhookPayload {
@@ -702,9 +732,394 @@ async function handleRazorpayWebhook(
   return jsonResponse({ received: true, event: eventType, synced }, 200)
 }
 
+function extractStorageTextSnippet(rawText: string, maxChars = 2500): string {
+  const cleaned = rawText.replace(/\s+/g, ' ').trim()
+  return cleaned.length > maxChars ? `${cleaned.slice(0, maxChars)}...` : cleaned
+}
+
+async function fetchOrganizationEvidenceContext(
+  supabaseUrl: string,
+  serviceKey: string,
+  organizationId: string,
+): Promise<{
+  evidenceItems: Array<{
+    id: string
+    title: string
+    file_name: string
+    description: string | null
+    excerpt: string | null
+  }>
+  approvedSnippets: string[]
+}> {
+  const headers = {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+  }
+
+  const [docsRes, answersRes] = await Promise.all([
+    fetch(
+      `${supabaseUrl}/rest/v1/evidence_documents?select=id,title,file_name,mime_type,storage_path,description&organization_id=eq.${encodeURIComponent(organizationId)}&order=created_at.desc&limit=12`,
+      { headers },
+    ),
+    fetch(
+      `${supabaseUrl}/rest/v1/questionnaire_answers?select=question_id,answer_text&organization_id=eq.${encodeURIComponent(organizationId)}&approval_status=eq.approved&limit=15`,
+      { headers },
+    ),
+  ])
+
+  const docs = docsRes.ok
+    ? ((await docsRes.json()) as SupabaseEvidenceRow[])
+    : []
+  const answers = answersRes.ok
+    ? ((await answersRes.json()) as SupabaseApprovedAnswerRow[])
+    : []
+
+  const textMimeTypes = new Set([
+    'text/plain',
+    'text/markdown',
+    'text/csv',
+    'application/json',
+  ])
+
+  const evidenceItems = await Promise.all(
+    docs.map(async (doc, idx) => {
+      let excerpt: string | null = null
+      const isTextLike =
+        textMimeTypes.has(doc.mime_type) ||
+        /\.(txt|md|csv|json)$/i.test(doc.file_name)
+
+      if (isTextLike && idx < 6 && doc.storage_path) {
+        try {
+          const encodedPath = doc.storage_path
+            .split('/')
+            .map((part) => encodeURIComponent(part))
+            .join('/')
+          const storageRes = await fetch(
+            `${supabaseUrl}/storage/v1/object/evidence/${encodedPath}`,
+            { headers },
+          )
+          if (storageRes.ok) {
+            const text = await storageRes.text()
+            excerpt = extractStorageTextSnippet(text)
+          }
+        } catch {
+          // Ignore individual unreadable storage file; metadata still remains available.
+        }
+      }
+
+      return {
+        id: doc.id,
+        title: doc.title,
+        file_name: doc.file_name,
+        description: doc.description,
+        excerpt,
+      }
+    }),
+  )
+
+  const approvedSnippets = answers
+    .map((a) => a.answer_text?.trim())
+    .filter((text): text is string => Boolean(text && text.length > 0))
+    .slice(0, 10)
+
+  return { evidenceItems, approvedSnippets }
+}
+
+function parseAiJsonResult(
+  rawText: string,
+  validDocIds: Set<string>,
+): AiDraftResultPayload {
+  const cleaned = rawText
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim()
+
+  const parsed = JSON.parse(cleaned) as Partial<AiDraftResultPayload>
+  const status: 'needs_review' | 'missing_evidence' =
+    parsed.status === 'needs_review' &&
+    typeof parsed.draft_answer === 'string' &&
+    parsed.draft_answer.trim().length > 0
+      ? 'needs_review'
+      : 'missing_evidence'
+
+  const cited = Array.isArray(parsed.cited_document_ids)
+    ? parsed.cited_document_ids.filter(
+        (id): id is string => typeof id === 'string' && validDocIds.has(id),
+      )
+    : []
+
+  return {
+    status,
+    draft_answer:
+      status === 'needs_review' ? (parsed.draft_answer ?? '').trim() : '',
+    cited_document_ids: status === 'needs_review' ? cited : [],
+    reason:
+      typeof parsed.reason === 'string' && parsed.reason.trim().length > 0
+        ? parsed.reason.trim()
+        : status === 'needs_review'
+          ? 'Draft generated from organization evidence and marked Pending Review.'
+          : 'Available organization evidence does not verify this question.',
+  }
+}
+
+async function handleAiDraftAnswer(
+  request: Request,
+  env: WorkerEnv,
+): Promise<Response> {
+  const supabaseUrl = env.SUPABASE_URL?.trim().replace(/\/+$/, '')
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  if (!supabaseUrl || !serviceKey) {
+    return jsonResponse(
+      { error: 'Supabase server credentials are not configured on this Worker.' },
+      500,
+    )
+  }
+
+  const groqKey = env.GROQ_API_KEY?.trim()
+  const geminiKey = env.GEMINI_API_KEY?.trim()
+  const openaiKey = env.OPENAI_API_KEY?.trim()
+  if (!groqKey && !geminiKey && !openaiKey) {
+    return jsonResponse(
+      {
+        error:
+          'Server AI key is not configured yet. Add GROQ_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY in Worker secrets.',
+      },
+      503,
+    )
+  }
+
+  const authHeader = request.headers.get('Authorization')?.trim() ?? ''
+  const token = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : ''
+  if (!token) {
+    return jsonResponse({ error: 'Authentication token is required.' }, 401)
+  }
+
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${token}`,
+    },
+  })
+  if (!userRes.ok) {
+    return jsonResponse({ error: 'Invalid or expired user session.' }, 401)
+  }
+  const authUser = (await userRes.json()) as { id?: string }
+  if (!authUser?.id) {
+    return jsonResponse({ error: 'Unable to verify authenticated user.' }, 401)
+  }
+
+  const body = await parseJsonBody<AiDraftAnswerBody>(request)
+  const organizationId =
+    typeof body?.organization_id === 'string' ? body.organization_id.trim() : ''
+  const questionText =
+    typeof body?.question_text === 'string' ? body.question_text.trim() : ''
+  const sectionName =
+    typeof body?.section_name === 'string' ? body.section_name.trim() : ''
+
+  if (!organizationId || !questionText) {
+    return jsonResponse(
+      { error: 'organization_id and question_text are required.' },
+      400,
+    )
+  }
+
+  // Enforce organization membership server-side; never trust client org claims.
+  const memberRes = await fetch(
+    `${supabaseUrl}/rest/v1/organization_members?select=role&organization_id=eq.${encodeURIComponent(organizationId)}&user_id=eq.${encodeURIComponent(authUser.id)}&limit=1`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  )
+  if (!memberRes.ok) {
+    return jsonResponse(
+      { error: 'Unable to verify organization membership.' },
+      500,
+    )
+  }
+  const memberships = (await memberRes.json()) as Array<{ role: string }>
+  if (!memberships || memberships.length === 0) {
+    return jsonResponse(
+      { error: 'You do not have access to this organization.' },
+      403,
+    )
+  }
+
+  const { evidenceItems, approvedSnippets } =
+    await fetchOrganizationEvidenceContext(supabaseUrl, serviceKey, organizationId)
+
+  if (evidenceItems.length === 0 && approvedSnippets.length === 0) {
+    return jsonResponse(
+      {
+        status: 'missing_evidence',
+        draft_answer: '',
+        cited_document_ids: [],
+        reason:
+          'No evidence documents or approved answers exist for this organization yet. Upload supporting security evidence first.',
+      } satisfies AiDraftResultPayload,
+      200,
+    )
+  }
+
+  const validDocIds = new Set(evidenceItems.map((d) => d.id))
+  const systemPrompt = [
+    'You are ProofDesk, a strict B2B security questionnaire assistant.',
+    'RULES:',
+    '1. Answer ONLY using facts explicitly supported by the organization evidence items and approved prior answers provided below.',
+    '2. NEVER invent technical controls, compliance certifications (SOC 2, ISO 27001, HIPAA, GDPR), SLAs, or policies not explicitly present in the provided context.',
+    '3. If the provided context does not clearly support an answer, return status="missing_evidence", draft_answer="", cited_document_ids=[], and explain in reason what document or proof is missing.',
+    '4. If supported, return status="needs_review" (never approved), a concise professional draft_answer, cited_document_ids containing ONLY exact matching document IDs used, and a brief reason.',
+    '5. Respond ONLY with valid JSON matching {"status":"needs_review"|"missing_evidence","draft_answer":string,"cited_document_ids":string[],"reason":string}.',
+  ].join('\n')
+
+  const userPrompt = JSON.stringify({
+    question: questionText,
+    section: sectionName || null,
+    evidence_documents: evidenceItems,
+    approved_prior_answers: approvedSnippets,
+  })
+
+  let rawModelText = ''
+  let lastProviderError: string | null = null
+
+  const callGemini = async (apiKey: string): Promise<string | null> => {
+    try {
+      const geminiRes = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+            },
+          }),
+        },
+      )
+      if (!geminiRes.ok) {
+        lastProviderError = `Gemini AI request failed (${geminiRes.status}).`
+        return null
+      }
+      const geminiData = (await geminiRes.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> }
+        }>
+      }
+      const text = geminiData.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+      if (!text.trim()) {
+        lastProviderError = 'Gemini AI returned an empty response.'
+        return null
+      }
+      return text
+    } catch {
+      lastProviderError = 'Unable to reach Gemini AI.'
+      return null
+    }
+  }
+
+  const callOpenAiCompatible = async (
+    endpoint: string,
+    apiKey: string,
+    model: string,
+    providerLabel: string,
+  ): Promise<string | null> => {
+    try {
+      const chatRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      })
+      if (!chatRes.ok) {
+        lastProviderError = `${providerLabel} AI request failed (${chatRes.status}).`
+        return null
+      }
+      const chatData = (await chatRes.json()) as {
+        choices?: Array<{ message?: { content?: string } }>
+      }
+      const text = chatData.choices?.[0]?.message?.content ?? ''
+      if (!text.trim()) {
+        lastProviderError = `${providerLabel} AI returned an empty response.`
+        return null
+      }
+      return text
+    } catch {
+      lastProviderError = `Unable to reach ${providerLabel} AI.`
+      return null
+    }
+  }
+
+  if (geminiKey) {
+    rawModelText = (await callGemini(geminiKey)) ?? ''
+  }
+  if (!rawModelText && groqKey) {
+    rawModelText =
+      (await callOpenAiCompatible(
+        'https://api.groq.com/openai/v1/chat/completions',
+        groqKey,
+        'llama-3.3-70b-versatile',
+        'Groq',
+      )) ?? ''
+  }
+  if (!rawModelText && openaiKey) {
+    rawModelText =
+      (await callOpenAiCompatible(
+        'https://api.openai.com/v1/chat/completions',
+        openaiKey,
+        'gpt-4o-mini',
+        'OpenAI',
+      )) ?? ''
+  }
+
+  if (!rawModelText) {
+    return jsonResponse(
+      { error: lastProviderError ?? 'Unable to reach server AI provider.' },
+      502,
+    )
+  }
+
+  try {
+    const result = parseAiJsonResult(rawModelText, validDocIds)
+    return jsonResponse(result, 200)
+  } catch {
+    return jsonResponse(
+      { error: 'Server AI returned an invalid response format.' },
+      502,
+    )
+  }
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url)
+
+    if (url.pathname === '/api/ai/draft-answer') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405)
+      }
+      return handleAiDraftAnswer(request, env)
+    }
 
     if (url.pathname === '/api/webhooks/razorpay') {
       if (request.method !== 'POST') {

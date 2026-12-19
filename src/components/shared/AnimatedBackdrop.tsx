@@ -15,10 +15,11 @@ export function AnimatedBackdrop({
       className={cn(
         'pointer-events-none',
         variant === 'dashboard'
-          ? 'fixed inset-0 -z-10 bg-neu-base'
-          : 'absolute inset-0 -z-10 bg-neu-base',
+          ? 'fixed inset-0 -z-10'
+          : 'absolute inset-0 -z-10',
         className,
       )}
+      style={{ background: 'var(--neu-canvas)' }}
     />
   )
 }

@@ -299,15 +299,15 @@ export function BillingCard({
                 disabled={loading}
                 aria-pressed={isSelected}
                 className={cn(
-                  'flex flex-col justify-between rounded-xl border p-5 text-left transition-all',
+                  'flex flex-col justify-between rounded-2xl p-5 text-left transition-all',
                   isSelected
-                    ? 'border-slate-900 bg-slate-50/80 ring-1 ring-slate-900 dark:border-sky-500 dark:bg-navy-800 dark:ring-sky-500'
-                    : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-navy-900',
+                    ? 'inset ring-2 ring-neu-accent'
+                    : 'card !p-5 hover:ring-1 hover:ring-neu-accent/50',
                 )}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                    <span className="text-sm font-semibold text-neu-heading">
                       {plan.name}
                     </span>
                     {plan.recommended && (
@@ -316,35 +316,35 @@ export function BillingCard({
                   </div>
 
                   <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                    <span className="text-3xl font-semibold tracking-tight text-neu-heading">
                       {plan.introLabel}
                     </span>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    <span className="text-xs font-medium text-neu-text">
                       first month
                     </span>
                   </div>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                    <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-neu-text">
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0 text-neu-accent" />
                     <span>
                       Then{' '}
-                      <strong className="text-slate-800 dark:text-slate-200">
+                      <strong className="text-neu-heading">
                         {plan.recurringLabel}/month
                       </strong>{' '}
                       autopay after 30 days
                     </span>
                   </p>
 
-                  <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-300">
+                  <p className="mt-2.5 text-xs text-neu-text">
                     {plan.description}
                   </p>
 
-                  <ul className="mt-4 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <ul className="mt-4 space-y-2 border-t border-neu-dark/30 pt-3">
                     {plan.features.map((feature) => (
                       <li
                         key={feature}
-                        className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300"
+                        className="flex items-start gap-2 text-xs text-neu-text"
                       >
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                         <span>{feature}</span>
                       </li>
                     ))}
@@ -355,22 +355,22 @@ export function BillingCard({
           })}
         </div>
 
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 dark:border-slate-700 dark:bg-navy-800 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
-            <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
-              <Lock className="h-3.5 w-3.5 text-slate-500" />
+        <div className="inset flex flex-col gap-3 !px-4 !py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5 text-xs text-neu-text">
+            <div className="flex items-center gap-1.5 font-medium text-neu-heading">
+              <Lock className="h-3.5 w-3.5 text-neu-accent" />
               <span>
                 {selectedPlan.name}: {selectedPlan.introLabel} today →{' '}
                 {selectedPlan.recurringLabel}/month autopay after 30 days
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-neu-text">
               Verified server-side with HMAC-SHA256. Cancel anytime before renewal. Review{' '}
-              <Link to="/terms" className="underline hover:text-slate-900 dark:hover:text-white">
+              <Link to="/terms" className="underline hover:text-neu-heading">
                 Terms
               </Link>{' '}
               and{' '}
-              <Link to="/refunds" className="underline hover:text-slate-900 dark:hover:text-white">
+              <Link to="/refunds" className="underline hover:text-neu-heading">
                 Refund Policy
               </Link>
               .
@@ -389,10 +389,10 @@ export function BillingCard({
         </div>
 
         {/* Starter vs Pro Comparison */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+        <div className="inset overflow-x-auto !p-0">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-navy-800 dark:text-slate-300">
+              <tr className="border-b border-neu-dark/30 text-neu-heading">
                 <th className="px-4 py-2.5 font-semibold">Feature</th>
                 <th className="px-4 py-2.5 text-center font-semibold">
                   Starter (₹99 → ₹999/mo)

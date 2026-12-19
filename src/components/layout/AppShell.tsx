@@ -20,6 +20,7 @@ import { useOrganization } from '../../hooks/useOrganization'
 import { cn } from '../../lib/utils'
 import { AnimatedBackdrop } from '../shared/AnimatedBackdrop'
 import { ProofDeskLogo } from '../shared/ProofDeskLogo'
+import { ThemeToggle } from '../shared/ThemeToggle'
 import { Badge } from '../ui/Badge'
 
 interface NavItem {
@@ -91,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isDetailRoute = pathSegments.length > 1
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col bg-neu-base px-3 py-4 text-neu-text shadow-[6px_0_20px_#d0d0d0]">
+    <div className="flex h-full flex-col bg-neu-base/95 px-3 py-4 text-neu-text shadow-[6px_0_20px_var(--neu-dark)]">
       {/* Brand */}
       <div
         className={cn(
@@ -181,8 +182,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                     ? 'mx-auto h-10 w-10 justify-center p-0'
                     : 'gap-2.5 px-3.5 py-2.5',
                   isActive
-                    ? 'bg-neu-base text-neu-accent shadow-[inset_-4px_-4px_10px_#ffffff,inset_4px_4px_10px_#d0d0d0]'
-                    : 'text-neu-text hover:text-neu-heading hover:shadow-[-4px_-4px_10px_#ffffff,4px_4px_10px_#d0d0d0]',
+                    ? 'bg-neu-base text-neu-accent shadow-[inset_-4px_-4px_10px_var(--neu-light),inset_4px_4px_10px_var(--neu-dark)]'
+                    : 'text-neu-text hover:text-neu-heading hover:shadow-[-4px_-4px_10px_var(--neu-light),4px_4px_10px_var(--neu-dark)]',
                 )
               }
             >
@@ -249,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   )
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-clip bg-neu-base text-neu-text lg:flex">
+    <div className="relative min-h-screen w-full overflow-x-clip bg-transparent text-neu-text lg:flex">
       <AnimatedBackdrop variant="dashboard" />
 
       {/* Desktop / Laptop sidebar */}
@@ -277,7 +278,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 bg-neu-base/95 px-3.5 backdrop-blur-sm sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 bg-neu-base/80 px-3.5 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -318,6 +319,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="relative flex items-center gap-2">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => setNotificationsOpen((prev) => !prev)}

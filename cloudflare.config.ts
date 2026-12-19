@@ -22,6 +22,8 @@ export default defineConfig({
       RAZORPAY_WEBHOOK_SECRET: bindings.secret(),
       SUPABASE_URL: bindings.secret(),
       SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),
+      GROQ_API_KEY: bindings.secret(),
+      GEMINI_API_KEY: bindings.secret(),
     },
     domains: ["khronax.online", "www.khronax.online"],
   },

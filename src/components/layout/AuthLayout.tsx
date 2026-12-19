@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { AnimatedBackdrop } from '../shared/AnimatedBackdrop'
 import { ProofDeskLogo } from '../shared/ProofDeskLogo'
+import { ThemeToggle } from '../shared/ThemeToggle'
 import { Alert } from '../ui/Alert'
 import { Badge } from '../ui/Badge'
 
@@ -17,8 +18,12 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   const { isConfigured } = useAuth()
 
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center overflow-x-clip bg-neu-base px-4 py-10 text-neu-text sm:px-6 lg:px-8">
+    <div className="relative flex min-h-screen w-full items-center justify-center overflow-x-clip bg-transparent px-4 py-10 text-neu-text sm:px-6 lg:px-8">
       <AnimatedBackdrop variant="auth" />
+
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
 
       <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-12">
         {/* Left Brand Overview (Laptop / PC) */}

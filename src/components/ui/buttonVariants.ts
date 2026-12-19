@@ -9,7 +9,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost:
     'rounded-full bg-transparent text-neu-text hover:bg-neu-light/50 hover:text-neu-heading transition-colors',
   danger:
-    'button text-rose-700',
+    'button text-rose-800 dark:text-rose-300',
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

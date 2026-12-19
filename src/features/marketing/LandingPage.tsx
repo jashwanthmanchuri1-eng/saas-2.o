@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatedBackdrop } from '../../components/shared/AnimatedBackdrop'
 import { ProofDeskLogo } from '../../components/shared/ProofDeskLogo'
+import { ThemeToggle } from '../../components/shared/ThemeToggle'
 import { Badge } from '../../components/ui/Badge'
 import { cn } from '../../lib/utils'
 
@@ -148,11 +149,11 @@ export function LandingPage() {
     PREVIEW_STEPS.find((step) => step.id === activePreviewId) ?? PREVIEW_STEPS[0]
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-neu-base text-neu-text">
+    <div className="relative min-h-screen overflow-x-clip bg-transparent text-neu-text">
       <AnimatedBackdrop variant="landing" />
 
       {/* Soft Neumorphic Header */}
-      <header className="sticky top-0 z-30 bg-neu-base/95 px-4 py-3.5 backdrop-blur-sm sm:px-6">
+      <header className="sticky top-0 z-30 bg-neu-base/80 px-4 py-3.5 backdrop-blur-md sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <Link to="/" className="transition-opacity hover:opacity-85">
             <ProofDeskLogo showBrandTag size="sm" />
@@ -174,6 +175,7 @@ export function LandingPage() {
           </nav>
 
           <div className="hidden items-center gap-3 md:flex">
+            <ThemeToggle />
             <Link
               to="/login"
               className="button !min-h-10 !px-4 !text-xs inline-flex items-center justify-center"
@@ -188,19 +190,22 @@ export function LandingPage() {
             </Link>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="button !min-h-10 !min-w-10 !p-0 inline-flex items-center justify-center md:hidden"
-            aria-label="Toggle navigation"
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <Menu className="h-4 w-4" />
-            )}
-          </button>
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="button !min-h-10 !min-w-10 !p-0 inline-flex items-center justify-center"
+              aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" />
+              ) : (
+                <Menu className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Mobile menu */}

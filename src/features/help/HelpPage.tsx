@@ -92,7 +92,7 @@ export function HelpPage() {
               Quick guides for managing evidence, questionnaires, and subscription autopay.
             </CardDescription>
           </CardHeader>
-          <CardContent className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
+          <CardContent className="divide-y divide-neu-dark/30 p-0">
             {HELP_FAQS.map((item, idx) => {
               const isOpen = openIndex === idx
               return (
@@ -101,18 +101,18 @@ export function HelpPage() {
                     type="button"
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left text-xs font-medium text-slate-900 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-navy-800"
+                    className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left text-xs font-semibold text-neu-heading hover:bg-neu-pink/35"
                   >
                     <span>{item.q}</span>
                     <ChevronDown
                       className={cn(
-                        'h-4 w-4 shrink-0 text-slate-400 transition-transform',
+                        'h-4 w-4 shrink-0 text-neu-text transition-transform',
                         isOpen && 'rotate-180',
                       )}
                     />
                   </button>
                   {isOpen && (
-                    <p className="px-5 pb-4 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    <p className="px-5 pb-4 text-xs leading-relaxed text-neu-text">
                       {item.a}
                     </p>
                   )}

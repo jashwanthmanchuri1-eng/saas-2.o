@@ -41,26 +41,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 key={toast.id}
                 role="status"
                 className={cn(
-                  'flex items-start gap-2.5 rounded-xl border bg-white p-3.5 shadow-lg dark:border-slate-700 dark:bg-navy-800',
-                  toast.tone === 'success' && 'border-emerald-200',
-                  toast.tone === 'error' && 'border-rose-200',
-                  toast.tone === 'info' && 'border-slate-200',
+                  'card flex items-start gap-2.5 !rounded-2xl !p-3.5',
+                  toast.tone === 'success' && 'ring-1 ring-emerald-500/40',
+                  toast.tone === 'error' && 'ring-1 ring-rose-500/40',
+                  toast.tone === 'info' && 'ring-1 ring-neu-accent/40',
                 )}
               >
                 <Icon
                   className={cn(
                     'mt-0.5 h-4 w-4 shrink-0',
-                    toast.tone === 'success' && 'text-emerald-600',
-                    toast.tone === 'error' && 'text-rose-600',
-                    toast.tone === 'info' && 'text-sky-600',
+                    toast.tone === 'success' && 'text-emerald-700 dark:text-emerald-400',
+                    toast.tone === 'error' && 'text-rose-700 dark:text-rose-400',
+                    toast.tone === 'info' && 'text-neu-accent',
                   )}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                  <p className="text-xs font-semibold text-neu-heading">
                     {toast.title}
                   </p>
                   {toast.description && (
-                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <p className="mt-0.5 text-[11px] text-neu-text">
                       {toast.description}
                     </p>
                   )}
@@ -68,7 +68,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => dismissToast(toast.id)}
-                  className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-white"
+                  className="rounded-lg p-1 text-neu-text hover:text-neu-heading"
                   aria-label="Dismiss notification"
                 >
                   <X className="h-3.5 w-3.5" />

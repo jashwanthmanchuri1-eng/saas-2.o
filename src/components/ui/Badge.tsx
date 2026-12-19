@@ -4,11 +4,11 @@ import { cn } from '../../lib/utils'
 export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-neu-base text-neu-heading shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
-  info: 'bg-neu-blue text-neu-heading shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
-  success: 'bg-neu-blue text-emerald-900 shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
-  warning: 'bg-neu-pink text-amber-900 shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
-  danger: 'bg-neu-pink text-rose-800 shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
+  neutral: 'bg-neu-base text-neu-heading shadow-[-2px_-2px_6px_var(--neu-light),2px_2px_6px_var(--neu-dark)]',
+  info: 'bg-neu-yellow text-neu-heading shadow-[-2px_-2px_6px_var(--neu-light),2px_2px_6px_var(--neu-dark)]',
+  success: 'bg-neu-yellow text-emerald-950 dark:text-emerald-200 shadow-[-2px_-2px_6px_var(--neu-light),2px_2px_6px_var(--neu-dark)]',
+  warning: 'bg-neu-pink text-amber-950 dark:text-amber-200 shadow-[-2px_-2px_6px_var(--neu-light),2px_2px_6px_var(--neu-dark)]',
+  danger: 'bg-neu-pink text-rose-900 dark:text-rose-200 shadow-[-2px_-2px_6px_var(--neu-light),2px_2px_6px_var(--neu-dark)]',
 }
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

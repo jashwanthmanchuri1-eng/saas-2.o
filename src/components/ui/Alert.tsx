@@ -5,10 +5,10 @@ import { cn } from '../../lib/utils'
 type AlertTone = 'info' | 'warning' | 'error' | 'success'
 
 const ALERT_STYLES: Record<AlertTone, string> = {
-  info: 'border-sky-200 bg-sky-50/70 text-sky-900',
-  warning: 'border-amber-200 bg-amber-50/70 text-amber-900',
-  error: 'border-rose-200 bg-rose-50/80 text-rose-900',
-  success: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
+  info: 'border-amber-300/60 bg-neu-yellow text-neu-heading dark:border-amber-500/30',
+  warning: 'border-amber-400/70 bg-neu-yellow text-amber-950 dark:border-amber-500/40 dark:text-amber-100',
+  error: 'border-rose-300/80 bg-neu-pink text-rose-950 dark:border-rose-500/40 dark:text-rose-100',
+  success: 'border-emerald-300/70 bg-neu-yellow text-emerald-950 dark:border-emerald-500/40 dark:text-emerald-100',
 }
 
 const ALERT_ICONS: Record<AlertTone, typeof Info> = {
