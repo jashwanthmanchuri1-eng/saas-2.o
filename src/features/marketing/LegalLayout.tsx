@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatedBackdrop } from '../../components/shared/AnimatedBackdrop'
-import { ProofDeskLogo } from '../../components/shared/ProofDeskLogo'
+import { BrandLogo } from '../../components/shared/BrandLogo'
+import { BrandWatermark } from '../../components/shared/BrandWatermark'
 
 const CURRENT_YEAR = new Date().getFullYear()
 
@@ -20,8 +21,8 @@ export function LegalLayout({
 
       <header className="relative z-20 px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
-          <Link to="/" className="transition-opacity hover:opacity-85">
-            <ProofDeskLogo showBrandTag size="sm" />
+          <Link to="/" className="transition-opacity hover:opacity-90">
+            <BrandLogo size="sm" animate="nav" />
           </Link>
           <div className="flex items-center gap-2.5">
             <Link
@@ -55,12 +56,13 @@ export function LegalLayout({
       </main>
 
       <footer className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <div className="card flex flex-wrap items-center justify-between gap-4 !p-5 text-xs text-neu-text">
-          <div className="flex items-center gap-2.5">
-            <ProofDeskLogo showBrandTag={false} size="sm" />
+        <div className="card relative overflow-hidden flex flex-wrap items-center justify-between gap-4 !p-5 text-xs text-neu-text">
+          <BrandWatermark variant="footer" />
+          <div className="relative z-10 flex items-center gap-2.5">
+            <BrandLogo size="sm" animate="nav" />
             <span>© {CURRENT_YEAR} Khronax</span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-semibold">
+          <div className="relative z-10 flex flex-wrap items-center gap-4 font-semibold">
             <Link to="/terms" className="hover:text-neu-heading">
               Terms
             </Link>

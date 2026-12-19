@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ThemeContext, type ThemeMode } from './themeContext'
 
-const THEME_STORAGE_KEY = 'proofdesk_neu_theme'
+const THEME_STORAGE_KEY = 'proofdesk_midnight_theme'
 
 function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light'
+  if (typeof window === 'undefined') return 'dark'
   const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
   if (stored === 'dark' || stored === 'light') return stored
-  return 'light'
+  return 'dark'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

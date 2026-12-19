@@ -19,7 +19,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
 import { cn } from '../../lib/utils'
 import { AnimatedBackdrop } from '../shared/AnimatedBackdrop'
-import { ProofDeskLogo } from '../shared/ProofDeskLogo'
+import { BrandLogo } from '../shared/BrandLogo'
 import { ThemeToggle } from '../shared/ThemeToggle'
 import { Badge } from '../ui/Badge'
 
@@ -189,10 +189,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="transition-opacity hover:opacity-85"
           aria-label="ProofDesk overview"
         >
-          <ProofDeskLogo
-            showWordmark={!isCompact}
-            showBrandTag={!isCompact}
+          <BrandLogo
+            variant={isCompact ? 'icon' : 'wordmark'}
             size="sm"
+            animate="nav"
           />
         </Link>
         {!isCompact && isMobileDrawer && (

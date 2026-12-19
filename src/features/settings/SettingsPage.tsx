@@ -1,5 +1,6 @@
 import { Moon, Shield, Sun, UserCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { BrandLogo } from '../../components/shared/BrandLogo'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
@@ -141,9 +142,12 @@ export function SettingsPage() {
         {/* Security & AI Architecture Card */}
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-neu-accent" />
-              <CardTitle>Security & AI controls</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Shield className="h-4 w-4 text-neu-accent" />
+                <CardTitle>Security & AI controls</CardTitle>
+              </div>
+              <BrandLogo variant="wordmark" size="sm" animate="none" />
             </div>
             <CardDescription>
               Active isolation and human-in-the-loop review boundaries.
@@ -181,8 +185,8 @@ export function SettingsPage() {
                   aria-pressed={theme === 'light'}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                     theme === 'light'
-                      ? 'bg-neu-pink text-zinc-900 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
-                      : 'text-zinc-700 hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white'
+                      ? 'bg-neu-blue text-slate-950 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
+                      : 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
                   <Sun className="h-3.5 w-3.5" />
@@ -194,8 +198,8 @@ export function SettingsPage() {
                   aria-pressed={theme === 'dark'}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                     theme === 'dark'
-                      ? 'bg-neu-base text-pink-300 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
-                      : 'text-zinc-700 hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white'
+                      ? 'bg-neu-base text-[#4F7CFF] shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
+                      : 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
                   <Moon className="h-3.5 w-3.5" />

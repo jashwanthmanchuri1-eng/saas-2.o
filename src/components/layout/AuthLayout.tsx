@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { AnimatedBackdrop } from '../shared/AnimatedBackdrop'
-import { ProofDeskLogo } from '../shared/ProofDeskLogo'
+import { BrandLogo } from '../shared/BrandLogo'
+import { BrandWatermark } from '../shared/BrandWatermark'
 import { ThemeToggle } from '../shared/ThemeToggle'
 import { Alert } from '../ui/Alert'
 import { Badge } from '../ui/Badge'
@@ -20,16 +21,17 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center overflow-x-clip bg-transparent px-4 py-10 text-neu-text sm:px-6 lg:px-8">
       <AnimatedBackdrop variant="auth" />
+      <BrandWatermark variant="auth" />
 
       <div className="fixed top-4 right-4 z-20">
         <ThemeToggle />
       </div>
 
-      <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-12">
+      <div className="relative z-10 grid w-full max-w-5xl items-center gap-8 lg:grid-cols-12">
         {/* Left Brand Overview (Laptop / PC) */}
         <div className="hidden space-y-6 lg:col-span-6 lg:block">
-          <Link to="/" className="inline-block transition-opacity hover:opacity-85">
-            <ProofDeskLogo showBrandTag size="lg" />
+          <Link to="/" className="inline-block transition-opacity hover:opacity-90">
+            <BrandLogo size="lg" animate="login" />
           </Link>
 
           <div className="card space-y-4">
@@ -51,7 +53,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           <div className="mx-auto w-full max-w-md">
             <div className="mb-6 flex items-center justify-between lg:hidden">
               <Link to="/">
-                <ProofDeskLogo showBrandTag size="sm" />
+                <BrandLogo size="sm" animate="login" />
               </Link>
               <Badge tone="info">RLS Isolated</Badge>
             </div>

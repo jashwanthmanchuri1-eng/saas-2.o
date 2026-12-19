@@ -13,7 +13,8 @@ import {
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatedBackdrop } from '../../components/shared/AnimatedBackdrop'
-import { ProofDeskLogo } from '../../components/shared/ProofDeskLogo'
+import { BrandLogo } from '../../components/shared/BrandLogo'
+import { BrandWatermark } from '../../components/shared/BrandWatermark'
 import { ThemeToggle } from '../../components/shared/ThemeToggle'
 import { Badge } from '../../components/ui/Badge'
 import { cn } from '../../lib/utils'
@@ -155,8 +156,8 @@ export function LandingPage() {
       {/* Soft Neumorphic Header */}
       <header className="sticky top-0 z-30 bg-neu-base/80 px-4 py-3.5 backdrop-blur-md sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <Link to="/" className="transition-opacity hover:opacity-85">
-            <ProofDeskLogo showBrandTag size="sm" />
+          <Link to="/" className="transition-opacity hover:opacity-90">
+            <BrandLogo size="sm" animate="nav" />
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-semibold text-neu-text md:flex">
@@ -244,8 +245,9 @@ export function LandingPage() {
       </header>
 
       {/* Responsive Hero: 1 col mobile -> 12-col laptop/PC */}
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-16">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+      <section className="relative mx-auto max-w-6xl overflow-hidden px-4 py-10 sm:px-6 lg:py-16">
+        <BrandWatermark variant="hero" />
+        <div className="relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-6">
             <Badge tone="info">Khronax · ProofDesk</Badge>
 
@@ -665,12 +667,13 @@ export function LandingPage() {
 
       {/* Footer */}
       <footer className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <div className="card flex flex-wrap items-center justify-between gap-4 !p-5 text-xs text-neu-text">
-          <div className="flex items-center gap-3">
-            <ProofDeskLogo showBrandTag={false} size="sm" />
+        <div className="card relative overflow-hidden flex flex-wrap items-center justify-between gap-4 !p-5 text-xs text-neu-text">
+          <BrandWatermark variant="footer" />
+          <div className="relative z-10 flex items-center gap-3">
+            <BrandLogo size="sm" animate="nav" />
             <span>© {CURRENT_YEAR} Khronax</span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-semibold">
+          <div className="relative z-10 flex flex-wrap items-center gap-4 font-semibold">
             <Link to="/terms" className="hover:text-neu-heading">
               Terms
             </Link>

@@ -18,30 +18,32 @@
 
 :root {
   color-scheme: light;
-  --neu-base: #f8ece5;
-  --neu-pink: #fce2ec;
-  --neu-yellow: #fbf2d5;
-  --neu-blue: #fbf2d5;
+  --neu-base: #eef2fb;
+  --neu-pink: #e4e8fb;
+  --neu-yellow: #dfe9ff;
+  --neu-blue: #dfe9ff;
   --neu-light: #ffffff;
-  --neu-dark: #decbc3;
-  --neu-accent: #c04877;
-  --neu-heading: #18181b;
-  --neu-text: #27272a;
-  --neu-canvas: linear-gradient(135deg, #fce2ec 0%, #fce2ec 46%, #fbf2d5 54%, #fbf2d5 100%);
+  --neu-dark: #ccd5e8;
+  --neu-accent: #4f7cff;
+  --neu-violet: #8b5cf6;
+  --neu-heading: #0f172a;
+  --neu-text: #334155;
+  --neu-canvas: radial-gradient(ellipse at 18% 12%, rgba(79, 124, 255, 0.14) 0%, transparent 48%), radial-gradient(ellipse at 85% 82%, rgba(139, 92, 246, 0.12) 0%, transparent 50%), #eef2fb;
 }
 
 .dark {
   color-scheme: dark;
-  --neu-base: #231e23;
-  --neu-pink: #38252f;
-  --neu-yellow: #342c1e;
-  --neu-blue: #342c1e;
-  --neu-light: #312a31;
-  --neu-dark: #141014;
-  --neu-accent: #f472b6;
-  --neu-heading: #fafafa;
-  --neu-text: #e4e4e7;
-  --neu-canvas: linear-gradient(135deg, #291e26 0%, #291e26 46%, #262119 54%, #262119 100%);
+  --neu-base: #14213a;
+  --neu-pink: #1d2748;
+  --neu-yellow: #172747;
+  --neu-blue: #1a2d52;
+  --neu-light: rgba(79, 124, 255, 0.16);
+  --neu-dark: #040710;
+  --neu-accent: #4f7cff;
+  --neu-violet: #8b5cf6;
+  --neu-heading: #f4f7ff;
+  --neu-text: #a5b1c8;
+  --neu-canvas: radial-gradient(ellipse at 18% 12%, rgba(79, 124, 255, 0.18) 0%, transparent 48%), radial-gradient(ellipse at 85% 82%, rgba(139, 92, 246, 0.16) 0%, transparent 50%), #080d1b;
 }
 
 @layer base {
@@ -81,8 +83,10 @@
 .card {
   padding: 1.25rem;
   border-radius: 1.5rem;
-  background: var(--neu-base);
-  box-shadow: -10px -10px 30px var(--neu-light), 10px 10px 30px var(--neu-dark);
+  background: color-mix(in srgb, var(--neu-base) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--neu-heading) 9%, transparent);
+  box-shadow: -8px -8px 22px var(--neu-light), 10px 10px 28px var(--neu-dark), inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
 }
 
 @media (min-width: 640px) {
@@ -94,8 +98,9 @@
 .inset {
   padding: 1.125rem;
   border-radius: 1rem;
-  background: var(--neu-base);
-  box-shadow: inset -5px -5px 15px var(--neu-light), inset 5px 5px 15px var(--neu-dark);
+  background: color-mix(in srgb, var(--neu-base) 76%, transparent);
+  border: 1px solid color-mix(in srgb, var(--neu-heading) 7%, transparent);
+  box-shadow: inset -4px -4px 12px var(--neu-light), inset 4px 4px 14px var(--neu-dark);
 }
 
 @media (min-width: 640px) {
@@ -175,8 +180,8 @@
 .progress__fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(145deg, var(--neu-accent), #d97706);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--neu-accent) 45%, transparent);
+  background: linear-gradient(145deg, #4f7cff, #8b5cf6);
+  box-shadow: 0 0 12px rgba(79, 124, 255, 0.45);
 }
 
 .neu-input {
@@ -355,6 +360,51 @@
   animation: neu-page-in 260ms ease-out both;
 }
 
+@keyframes neu-watermark-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes neu-watermark-glow {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes neu-logo-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.neu-watermark-float {
+  will-change: transform;
+  animation: neu-watermark-float 11s ease-in-out infinite;
+}
+
+.neu-watermark-glow {
+  will-change: opacity;
+  animation: neu-watermark-glow 9s ease-in-out infinite;
+}
+
+.neu-logo-enter {
+  animation: neu-logo-enter 300ms ease-out both;
+}
+
 .neu-stamp-anim {
   animation: neu-stamp-press 10s ease-in-out infinite;
 }
@@ -380,7 +430,10 @@
   .neu-snowflake,
   .neu-petal,
   .neu-aurora-orb,
-  .neu-page-enter {
+  .neu-page-enter,
+  .neu-watermark-float,
+  .neu-watermark-glow,
+  .neu-logo-enter {
     animation: none !important;
   }
 

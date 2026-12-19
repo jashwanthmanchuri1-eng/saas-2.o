@@ -1,3 +1,5 @@
+import { BrandLogo } from './BrandLogo'
+
 export function LoadingScreen({
   label = 'Loading workspace...',
 }: {
@@ -19,12 +21,8 @@ export function LoadingScreen({
         className="hidden lg:block lg:w-56 lg:shrink-0 xl:w-64"
       >
         <div className="sticky top-0 flex h-screen flex-col bg-neu-base/95 px-3 py-4 shadow-[6px_0_20px_var(--neu-dark)]">
-          <div className="mb-4 flex h-12 items-center gap-2.5 px-1">
-            <div className="neu-skeleton h-9 w-9 shrink-0 !rounded-xl" />
-            <div className="space-y-1.5">
-              <div className="neu-skeleton h-3.5 w-24" />
-              <div className="neu-skeleton h-2 w-14" />
-            </div>
+          <div className="mb-4 flex h-12 items-center px-1">
+            <BrandLogo variant="wordmark" size="sm" animate="none" />
           </div>
 
           <div className="inset mb-4 space-y-2 !p-3">
@@ -61,6 +59,12 @@ export function LoadingScreen({
       <div aria-hidden="true" className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 bg-neu-base/80 px-3.5 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
+            <BrandLogo
+              variant="icon"
+              size="sm"
+              animate="none"
+              className="lg:hidden"
+            />
             <div className="neu-skeleton h-10 w-20 !rounded-full lg:hidden" />
             <div className="neu-skeleton h-3.5 w-32 sm:w-44" />
           </div>
