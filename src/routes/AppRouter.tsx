@@ -73,6 +73,11 @@ const SettingsPage = lazy(() =>
     default: m.SettingsPage,
   })),
 )
+const HelpPage = lazy(() =>
+  import('../features/help/HelpPage').then((m) => ({
+    default: m.HelpPage,
+  })),
+)
 
 function PublicAuthGate({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
@@ -83,6 +88,7 @@ function PublicAuthGate({ children }: { children: ReactNode }) {
 }
 
 function NotFoundPage() {
+  const { session } = useAuth()
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center">
       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -95,10 +101,10 @@ function NotFoundPage() {
         The requested route does not exist in ProofDesk.
       </p>
       <Link
-        to="/dashboard"
+        to={session ? '/dashboard' : '/'}
         className={buttonVariants({ size: 'sm', className: 'mt-5' })}
       >
-        Return to dashboard
+        {session ? 'Return to dashboard' : 'Return to home'}
       </Link>
     </div>
   )
@@ -157,6 +163,7 @@ export function AppRouter() {
             />
             <Route path="/organizations" element={<OrganizationsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/help" element={<HelpPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

@@ -3,9 +3,13 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Circle,
   ClipboardCheck,
+  CreditCard,
   FileText,
+  HelpCircle,
   Plus,
+  Search,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,7 +25,9 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/Card'
+import { Input } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/Spinner'
+import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
 import { formatDate } from '../../lib/utils'
 import { listAuditLogs } from '../../services/auditService'
@@ -49,7 +55,10 @@ interface DashboardData {
 }
 
 export function DashboardPage() {
+  const { user } = useAuth()
   const { activeOrganization, loading: orgLoading } = useOrganization()
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string>('all')
   const [dataState, setDataState] = useState<DashboardData>({
     orgId: '',
     evidence: [],
@@ -155,10 +164,27 @@ export function DashboardPage() {
     0,
   )
 
+  const filteredQuestionnaires = questionnaires.filter((q) => {
+    const matchesStatus = statusFilter === 'all' || q.status === statusFilter
+    const needle = searchQuery.trim().toLowerCase()
+    const matchesSearch =
+      !needle ||
+      q.title.toLowerCase().includes(needle) ||
+      (q.customer_name?.toLowerCase().includes(needle) ?? false)
+    return matchesStatus && matchesSearch
+  })
+
+  const fullName = (user?.user_metadata?.full_name as string | undefined) || ''
+  const welcomeTitle = fullName ? `Welcome back, ${fullName}` : 'Overview'
+
+  const hasEvidence = evidence.length > 0
+  const hasQuestionnaire = questionnaires.length > 0
+  const showChecklist = !loading && (!hasEvidence || !hasQuestionnaire)
+
   return (
     <div>
       <PageHeader
-        title="Overview"
+        title={welcomeTitle}
         description={`Security questionnaire workspace for ${activeOrganization.name}.`}
         actions={
           <>
@@ -175,6 +201,105 @@ export function DashboardPage() {
           </>
         }
       />
+
+      {/* Quick Actions */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <Link
+          to="/questionnaires"
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
+          <ClipboardCheck className="h-3.5 w-3.5" />
+          <span>Import spreadsheet</span>
+        </Link>
+        <Link
+          to="/evidence"
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          <span>Document library</span>
+        </Link>
+        <Link
+          to="/settings"
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
+          <CreditCard className="h-3.5 w-3.5" />
+          <span>Plans & purchases</span>
+        </Link>
+        <Link
+          to="/help"
+          className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
+          <span>Help & FAQ</span>
+        </Link>
+      </div>
+
+      {/* Guided Onboarding Checklist */}
+      {showChecklist && (
+        <Card className="mb-6 border-sky-200/80 bg-sky-50/40 dark:border-sky-900/50 dark:bg-sky-950/20">
+          <CardHeader className="pb-3">
+            <CardTitle>Getting started checklist</CardTitle>
+            <CardDescription>
+              Complete these three steps to activate evidence-backed security reviews.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-3">
+            <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-navy-900">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <div>
+                <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                  1. Workspace created
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {activeOrganization.name} is isolated with RLS.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              to="/evidence"
+              className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-navy-900 dark:hover:border-slate-700"
+            >
+              {hasEvidence ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
+              )}
+              <div>
+                <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                  2. Upload security evidence
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {hasEvidence
+                    ? `${evidence.length} document(s) stored privately.`
+                    : 'Add policies, SOC/ISO docs, or architecture PDFs.'}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/questionnaires"
+              className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-navy-900 dark:hover:border-slate-700"
+            >
+              {hasQuestionnaire ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
+              )}
+              <div>
+                <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                  3. Import or try sample
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {hasQuestionnaire
+                    ? `${questionnaires.length} questionnaire(s) active.`
+                    : 'Load the 12-question sample or upload .xlsx.'}
+                </p>
+              </div>
+            </Link>
+          </CardContent>
+        </Card>
+      )}
 
       {error && (
         <Alert tone="error" className="mb-6">
@@ -296,35 +421,70 @@ export function DashboardPage() {
                 }
               />
             ) : (
-              <ul className="divide-y divide-slate-100">
-                {questionnaires.slice(0, 5).map((q) => (
-                  <li
-                    key={q.id}
-                    className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <Input
+                      type="search"
+                      placeholder="Search questionnaires..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="h-8 pl-8 text-xs"
+                    />
+                  </div>
+                  <select
+                    aria-label="Filter questionnaires by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-navy-800 dark:text-slate-200"
                   >
-                    <div className="min-w-0">
-                      <Link
-                        to={`/questionnaires/${q.id}`}
-                        className="truncate text-sm font-medium text-slate-900 hover:underline"
+                    <option value="all">All statuses</option>
+                    <option value="draft">Draft</option>
+                    <option value="in_progress">In progress</option>
+                    <option value="in_review">In review</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+
+                {filteredQuestionnaires.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-500">
+                    No questionnaires match your search filter.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredQuestionnaires.slice(0, 6).map((q) => (
+                      <li
+                        key={q.id}
+                        className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                       >
-                        {q.title}
-                      </Link>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {q.customer_name ? `${q.customer_name} · ` : ''}
-                        {q.approved_count}/{q.question_count} approved
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {q.missing_evidence_count > 0 && (
-                        <Badge tone="warning">
-                          {q.missing_evidence_count} missing proof
-                        </Badge>
-                      )}
-                      <Badge tone="neutral">{q.status.replace('_', ' ')}</Badge>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                        <div className="min-w-0">
+                          <Link
+                            to={`/questionnaires/${q.id}`}
+                            className="truncate text-sm font-medium text-slate-900 hover:underline dark:text-slate-100"
+                          >
+                            {q.title}
+                          </Link>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            {q.customer_name ? `${q.customer_name} · ` : ''}
+                            {q.approved_count}/{q.question_count} approved
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {q.missing_evidence_count > 0 && (
+                            <Badge tone="warning">
+                              {q.missing_evidence_count} missing proof
+                            </Badge>
+                          )}
+                          <Badge tone="neutral">
+                            {q.status.replace('_', ' ')}
+                          </Badge>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             )}
           </CardContent>
         </Card>

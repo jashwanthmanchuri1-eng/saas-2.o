@@ -3,34 +3,27 @@ import { LegalLayout } from './LegalLayout'
 export function RefundsPage() {
   return (
     <LegalLayout
-      title="Refund & Cancellation Policy"
+      title="Refund & Support Policy"
       updatedAt="December 19, 2026"
     >
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">1. Introductory Trial Charge</h2>
+        <h2 className="text-base font-semibold text-slate-900">1. One-Time Purchase Model</h2>
         <p>
-          New subscriptions begin with a <strong>₹19 introductory fee</strong> granting 30 days of workspace access. Recurring monthly billing begins 30 days after subscription authorization.
+          ProofDesk Starter (<strong>₹999</strong>) and ProofDesk Pro (<strong>₹2,999</strong>) are <strong>one-time payments</strong> with no recurring charges. You will not be billed again automatically after purchase.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">2. Autopay Cancellation</h2>
+        <h2 className="text-base font-semibold text-slate-900">2. Refund Eligibility</h2>
         <p>
-          You may cancel your Razorpay Autopay subscription at any time before your next scheduled renewal date through your UPI/card mandate app or by contacting <strong>billing@khronax.online</strong>. Cancellation stops all future recurring charges while keeping access active through the end of the current paid period.
+          Duplicate charges, accidental double payments, or verified technical billing errors will be refunded in full to the original payment method within <strong>5–7 business days</strong> upon review. For other refund requests, please contact support within 7 days of purchase with your Razorpay Payment ID and Order ID.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">3. Refund Eligibility</h2>
+        <h2 className="text-base font-semibold text-slate-900">3. Support Contact</h2>
         <p>
-          Duplicate charges or erroneous billing will be refunded in full to the original payment method within <strong>5–7 business days</strong> upon verification. Monthly renewal fees already billed for an active period are generally non-refundable unless required by applicable law.
-        </p>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">4. Support</h2>
-        <p>
-          To request a refund review or mandate cancellation assistance, email <strong>billing@khronax.online</strong> with your Razorpay Payment ID or Subscription ID.
+          For billing questions, receipts, or refund requests, email <strong>billing@khronax.online</strong> with your workspace email address, Razorpay Order ID, and Payment ID.
         </p>
       </section>
     </LegalLayout>

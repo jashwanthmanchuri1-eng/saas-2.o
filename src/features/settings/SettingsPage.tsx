@@ -1,4 +1,4 @@
-import { Shield, UserCheck } from 'lucide-react'
+import { Moon, Shield, Sun, UserCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { Alert } from '../../components/ui/Alert'
@@ -15,6 +15,7 @@ import { Input } from '../../components/ui/Input'
 import { Label } from '../../components/ui/Label'
 import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
+import { useTheme } from '../../hooks/useTheme'
 import { updateOrganizationName } from '../../services/organizationService'
 import type { Organization, OrganizationRole } from '../../types/domain'
 import { BillingCard } from './BillingCard'
@@ -99,6 +100,7 @@ function OrganizationProfileForm({
 
 export function SettingsPage() {
   const { user } = useAuth()
+  const { theme, setTheme } = useTheme()
   const { activeOrganization, activeRole, isOwner, refreshOrganizations } =
     useOrganization()
 
@@ -165,9 +167,39 @@ export function SettingsPage() {
                 <UserCheck className="h-3.5 w-3.5 text-slate-500" />
                 <span>Authenticated user</span>
               </span>
-              <span className="font-mono text-[11px] text-slate-700">
+              <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
                 {user?.email}
               </span>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-navy-800">
+              <span>Appearance theme</span>
+              <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-navy-900">
+                <button
+                  type="button"
+                  onClick={() => setTheme('light')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                    theme === 'light'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <Sun className="h-3 w-3" />
+                  <span>Light</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme('dark')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                    theme === 'dark'
+                      ? 'bg-sky-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <Moon className="h-3 w-3" />
+                  <span>Dark</span>
+                </button>
+              </div>
             </div>
           </CardContent>
         </Card>

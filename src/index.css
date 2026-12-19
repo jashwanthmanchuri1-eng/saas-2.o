@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-navy-950: #070c17;
   --color-navy-900: #0b1220;
@@ -25,8 +27,13 @@
     text-rendering: optimizeLegibility;
   }
 
+  .dark body {
+    background-color: #070c17;
+    color: #f1f5f9;
+  }
+
   *:focus-visible {
-    outline: 2px solid #0f172a;
+    outline: 2px solid #0284c7;
     outline-offset: 2px;
   }
 }

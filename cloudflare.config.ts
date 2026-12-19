@@ -19,6 +19,9 @@ export default defineConfig({
     env: {
       RAZORPAY_KEY_ID: bindings.secret(),
       RAZORPAY_KEY_SECRET: bindings.secret(),
+      RAZORPAY_WEBHOOK_SECRET: bindings.secret(),
+      SUPABASE_URL: bindings.secret(),
+      SUPABASE_SERVICE_ROLE_KEY: bindings.secret(),
     },
     domains: ["khronax.online", "www.khronax.online"],
   },

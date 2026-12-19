@@ -20,7 +20,7 @@ export function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-slate-900">3. Payment Processing</h2>
         <p>
-          Subscription payments and autopay mandates are processed securely by <strong>Razorpay</strong>. ProofDesk does not store raw card numbers, UPI PINs, or bank login credentials on its servers.
+          One-time plan payments are processed securely by <strong>Razorpay</strong>. ProofDesk does not store raw card numbers, UPI PINs, or bank login credentials on its servers.
         </p>
       </section>
 

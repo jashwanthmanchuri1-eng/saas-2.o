@@ -63,11 +63,19 @@ export function LoginPage() {
             autoComplete="email"
             placeholder="you@company.com"
             hasError={Boolean(errors.email)}
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'login-email-error' : undefined}
             className="mt-1.5"
             {...register('email')}
           />
           {errors.email && (
-            <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
+            <p
+              id="login-email-error"
+              role="alert"
+              className="mt-1 text-xs text-rose-600"
+            >
+              {errors.email.message}
+            </p>
           )}
         </div>
 
@@ -87,11 +95,19 @@ export function LoginPage() {
             autoComplete="current-password"
             placeholder="••••••••"
             hasError={Boolean(errors.password)}
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={
+              errors.password ? 'login-password-error' : undefined
+            }
             className="mt-1.5"
             {...register('password')}
           />
           {errors.password && (
-            <p className="mt-1 text-xs text-rose-600">
+            <p
+              id="login-password-error"
+              role="alert"
+              className="mt-1 text-xs text-rose-600"
+            >
               {errors.password.message}
             </p>
           )}

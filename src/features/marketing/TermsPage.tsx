@@ -6,7 +6,7 @@ export function TermsPage() {
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-slate-900">1. Acceptance of Terms</h2>
         <p>
-          By accessing or using ProofDesk (operated at <strong>khronax.online</strong>), you agree to be bound by these Terms of Service. If you are using ProofDesk on behalf of an organization, you represent that you have authority to bind that organization.
+          By accessing or using ProofDesk (operated under Khronax at <strong>khronax.online</strong>), you agree to be bound by these Terms of Service. If you are using ProofDesk on behalf of an organization, you represent that you have authority to bind that organization.
         </p>
       </section>
 
@@ -25,9 +25,9 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">4. Subscriptions & Billing</h2>
+        <h2 className="text-base font-semibold text-slate-900">4. One-Time Plan Pricing & Payment</h2>
         <p>
-          Paid plans begin with a <strong>₹19 introductory first month</strong> and automatically renew monthly via Razorpay Autopay at the selected plan rate (<strong>₹999/month</strong> for Starter or <strong>₹2,999/month</strong> for Pro) unless cancelled before the next billing cycle. All prices are in INR unless otherwise specified.
+          Paid plans are offered as <strong>one-time payments</strong> processed via Razorpay: <strong>₹999</strong> for ProofDesk Starter and <strong>₹2,999</strong> for ProofDesk Pro. There are no recurring billing charges or automatic renewals for these one-time plans. All prices are in INR.
         </p>
       </section>
 
