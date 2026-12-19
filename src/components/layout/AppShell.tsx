@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const breadcrumbLabel = ROUTE_LABELS[primarySegment] ?? 'Workspace'
   const isDetailRoute = pathSegments.length > 1
 
-  const renderSidebar = (isCompact: boolean) => (
+  const renderSidebar = (isCompact: boolean, isMobileDrawer = false) => (
     <div className="flex h-full flex-col bg-neu-base/95 px-3 py-4 text-neu-text shadow-[6px_0_20px_var(--neu-dark)]">
       {/* Brand */}
       <div
@@ -111,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             size="sm"
           />
         </Link>
-        {!isCompact && (
+        {!isCompact && isMobileDrawer && (
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
@@ -271,7 +271,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-10 h-full w-72 max-w-[85vw]">
-            {renderSidebar(false)}
+            {renderSidebar(false, true)}
           </aside>
         </div>
       )}
