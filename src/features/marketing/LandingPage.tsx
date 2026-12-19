@@ -136,7 +136,7 @@ const FAQS = [
   },
   {
     q: 'How do I contact support?',
-    a: 'Email contact@khronax.com anytime or visit Help & Support inside your ProofDesk workspace.',
+    a: 'Email contactkhronax@khronax.online anytime or visit Help & Support inside your ProofDesk workspace.',
   },
 ]
 
@@ -681,10 +681,10 @@ export function LandingPage() {
               Refunds
             </Link>
             <a
-              href="mailto:contact@khronax.com"
+              href="mailto:contactkhronax@khronax.online"
               className="hover:text-neu-heading"
             >
-              contact@khronax.com
+              contactkhronax@khronax.online
             </a>
             <a
               href="https://www.instagram.com/mr_trying_to_be_extrovert_?lqvp=MWY4Y2dxbGF5NTExZg=="

@@ -34,7 +34,7 @@ export function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-slate-900">5. Contact</h2>
         <p>
-          For privacy or data deletion requests, contact us through your ProofDesk organization administrator or via <strong>contact@khronax.com</strong>.
+          For privacy or data deletion requests, contact us through your ProofDesk organization administrator or via <strong>contactkhronax@khronax.online</strong>.
         </p>
       </section>
     </LegalLayout>

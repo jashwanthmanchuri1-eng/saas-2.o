@@ -58,7 +58,7 @@ export function HelpPage() {
       '',
       message.trim(),
     ].join('\n')
-    window.location.href = `mailto:contact@khronax.com?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
+    window.location.href = `mailto:contactkhronax@khronax.online?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
   }
 
   const handleFeedbackSubmit = (event: FormEvent) => {
@@ -70,7 +70,7 @@ export function HelpPage() {
       '',
       feedbackMessage.trim(),
     ].join('\n')
-    window.location.href = `mailto:contact@khronax.com?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
+    window.location.href = `mailto:contactkhronax@khronax.online?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
   }
 
   return (
@@ -130,7 +130,7 @@ export function HelpPage() {
               <CardTitle>Contact support</CardTitle>
             </div>
             <CardDescription>
-              Opens your email client addressed to contact@khronax.com (no backend ticket database is configured).
+              Opens your email client addressed to contactkhronax@khronax.online (no backend ticket database is configured).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -196,10 +196,10 @@ export function HelpPage() {
 
             <div className="flex flex-wrap gap-4 border-t border-neu-dark/30 pt-4 text-xs text-neu-text">
               <a
-                href="mailto:contact@khronax.com"
+                href="mailto:contactkhronax@khronax.online"
                 className="font-semibold text-neu-heading hover:underline"
               >
-                contact@khronax.com
+                contactkhronax@khronax.online
               </a>
               <a
                 href="https://www.instagram.com/mr_trying_to_be_extrovert_?lqvp=MWY4Y2dxbGF5NTExZg=="
