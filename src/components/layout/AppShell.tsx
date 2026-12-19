@@ -13,7 +13,7 @@ import {
   Settings,
   X,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
@@ -48,6 +48,41 @@ const ROUTE_LABELS: Record<string, string> = {
 }
 
 const SIDEBAR_COLLAPSED_KEY = 'proofdesk_sidebar_collapsed'
+const DISMISSED_NOTIFICATIONS_KEY = 'proofdesk_dismissed_notifications'
+
+interface WorkspaceNotification {
+  id: string
+  title: string
+  description: string
+}
+
+const DEFAULT_NOTIFICATIONS: WorkspaceNotification[] = [
+  {
+    id: 'intro-pricing',
+    title: '₹99 intro subscription live',
+    description:
+      'Start for ₹99 for 30 days, then ₹999/mo (Starter) or ₹2,999/mo (Pro) autopay in Settings.',
+  },
+  {
+    id: 'server-ai',
+    title: 'Server AI drafting active',
+    description:
+      'Draft answers grounded in your organization evidence inside any questionnaire.',
+  },
+]
+
+function loadDismissedNotificationIds(): string[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(DISMISSED_NOTIFICATIONS_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : []
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth()
@@ -63,10 +98,59 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [dismissedIds, setDismissedIds] = useState<string[]>(
+    loadDismissedNotificationIds,
+  )
+  const notificationsRef = useRef<HTMLDivElement>(null)
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
     return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true'
   })
+
+  useEffect(() => {
+    if (!notificationsOpen) return
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        notificationsRef.current &&
+        !notificationsRef.current.contains(event.target as Node)
+      ) {
+        setNotificationsOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNotificationsOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [notificationsOpen])
+
+  const visibleNotifications = DEFAULT_NOTIFICATIONS.filter(
+    (item) => !dismissedIds.includes(item.id),
+  )
+
+  const persistDismissed = (next: string[]) => {
+    setDismissedIds(next)
+    window.localStorage.setItem(
+      DISMISSED_NOTIFICATIONS_KEY,
+      JSON.stringify(next),
+    )
+  }
+
+  const handleDismissNotification = (id: string) => {
+    if (!dismissedIds.includes(id)) {
+      persistDismissed([...dismissedIds, id])
+    }
+  }
+
+  const handleClearAllNotifications = () => {
+    persistDismissed(DEFAULT_NOTIFICATIONS.map((item) => item.id))
+  }
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -318,50 +402,91 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="relative flex items-center gap-2">
+          <div ref={notificationsRef} className="relative flex items-center gap-2">
             <ThemeToggle />
             <button
               type="button"
               onClick={() => setNotificationsOpen((prev) => !prev)}
               aria-label="Workspace notifications"
+              aria-expanded={notificationsOpen}
               title="Notifications"
-              className="button !min-h-10 !min-w-10 !p-0 inline-flex items-center justify-center"
+              className="button relative !min-h-10 !min-w-10 !p-0 inline-flex items-center justify-center"
             >
               <Bell className="h-4 w-4" />
+              {visibleNotifications.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 h-2 w-2 rounded-full bg-neu-accent"
+                />
+              )}
             </button>
 
             {notificationsOpen && (
-              <div className="card absolute top-13 right-0 z-30 w-72 !p-4">
-                <div className="flex items-center justify-between">
+              <div
+                role="dialog"
+                aria-label="Workspace notifications"
+                className="card absolute top-13 right-0 z-30 w-80 max-w-[calc(100vw-2rem)] !p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-neu-heading">
                     Workspace updates
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setNotificationsOpen(false)}
-                    className="font-mono text-[10px] uppercase text-neu-text hover:text-neu-heading"
-                    aria-label="Close notifications"
-                  >
-                    Close
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {visibleNotifications.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearAllNotifications}
+                        className="font-mono text-[10px] font-semibold uppercase text-neu-accent hover:underline"
+                      >
+                        Clear all
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="font-mono text-[10px] uppercase text-neu-text hover:text-neu-heading"
+                      aria-label="Close notifications"
+                    >
+                      Close
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-3 space-y-2.5 text-xs">
-                  <div className="inset !p-3">
-                    <p className="font-semibold text-neu-heading">
-                      ₹99 intro subscription live
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neu-text">
-                      Start for ₹99 for 30 days, then ₹999/mo (Starter) or ₹2,999/mo (Pro) autopay in Settings.
-                    </p>
-                  </div>
-                  <div className="inset !p-3">
-                    <p className="font-semibold text-neu-heading">
-                      No unread alerts
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neu-text">
-                      Recent events appear in the Overview audit trail.
-                    </p>
-                  </div>
+                  {visibleNotifications.length > 0 ? (
+                    visibleNotifications.map((item) => (
+                      <div
+                        key={item.id}
+                        className="inset flex items-start justify-between gap-2 !p-3"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-neu-heading">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-relaxed text-neu-text">
+                            {item.description}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDismissNotification(item.id)}
+                          className="rounded-full p-1 text-neu-text hover:text-neu-heading"
+                          aria-label={`Dismiss ${item.title}`}
+                          title="Clear notification"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="inset !p-3 text-center">
+                      <p className="font-semibold text-neu-heading">
+                        No unread notifications
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-neu-text">
+                        You&apos;re all caught up. Recent activity appears in your Overview audit trail.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

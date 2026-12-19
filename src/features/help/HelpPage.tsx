@@ -58,7 +58,7 @@ export function HelpPage() {
       '',
       message.trim(),
     ].join('\n')
-    window.location.href = `mailto:billing@khronax.online?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
+    window.location.href = `mailto:contact@khronax.com?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
   }
 
   const handleFeedbackSubmit = (event: FormEvent) => {
@@ -70,7 +70,7 @@ export function HelpPage() {
       '',
       feedbackMessage.trim(),
     ].join('\n')
-    window.location.href = `mailto:billing@khronax.online?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
+    window.location.href = `mailto:contact@khronax.com?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`
   }
 
   return (
@@ -130,7 +130,7 @@ export function HelpPage() {
               <CardTitle>Contact support</CardTitle>
             </div>
             <CardDescription>
-              Opens your email client addressed to billing@khronax.online (no backend ticket database is configured).
+              Opens your email client addressed to contact@khronax.com (no backend ticket database is configured).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -194,7 +194,21 @@ export function HelpPage() {
               </Button>
             </form>
 
-            <div className="flex flex-wrap gap-4 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <div className="flex flex-wrap gap-4 border-t border-neu-dark/30 pt-4 text-xs text-neu-text">
+              <a
+                href="mailto:contact@khronax.com"
+                className="font-semibold text-neu-heading hover:underline"
+              >
+                contact@khronax.com
+              </a>
+              <a
+                href="https://www.instagram.com/mr_trying_to_be_extrovert_?lqvp=MWY4Y2dxbGF5NTExZg=="
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-neu-accent hover:underline"
+              >
+                Instagram
+              </a>
               <Link to="/terms" className="hover:underline">
                 Terms of Service
               </Link>

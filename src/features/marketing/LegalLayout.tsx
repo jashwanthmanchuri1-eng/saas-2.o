@@ -71,10 +71,18 @@ export function LegalLayout({
               Refunds
             </Link>
             <a
-              href="mailto:billing@khronax.online"
+              href="mailto:contact@khronax.com"
               className="hover:text-neu-heading"
             >
-              billing@khronax.online
+              contact@khronax.com
+            </a>
+            <a
+              href="https://www.instagram.com/mr_trying_to_be_extrovert_?lqvp=MWY4Y2dxbGF5NTExZg=="
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-neu-heading"
+            >
+              Instagram
             </a>
             <Link to="/login" className="hover:text-neu-heading">
               Sign in
