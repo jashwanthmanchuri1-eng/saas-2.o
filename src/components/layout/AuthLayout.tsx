@@ -56,7 +56,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
               <Badge tone="info">RLS Isolated</Badge>
             </div>
 
-            <div className="card">
+            <div className="card neu-page-enter">
               <div className="mb-6">
                 <h1 className="!text-2xl font-semibold tracking-tight text-neu-heading">
                   {title}

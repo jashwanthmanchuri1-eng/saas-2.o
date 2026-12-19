@@ -1,4 +1,5 @@
 import { ErrorBoundary } from './components/shared/ErrorBoundary'
+import { SnowfallOverlay } from './components/shared/SnowfallOverlay'
 import { AuthProvider } from './hooks/AuthProvider'
 import { OrganizationProvider } from './hooks/OrganizationProvider'
 import { ThemeProvider } from './hooks/ThemeProvider'
@@ -9,6 +10,7 @@ function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
+        <SnowfallOverlay />
         <ToastProvider>
           <AuthProvider>
             <OrganizationProvider>
