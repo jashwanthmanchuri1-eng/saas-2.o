@@ -107,8 +107,8 @@ const SUBSCRIPTION_PLANS: Record<SubscriptionPlanConfig['id'], SubscriptionPlanC
     id: 'starter',
     name: 'ProofDesk Starter',
     description:
-      'ProofDesk Starter monthly autopay (₹19 first month, then ₹999/month).',
-    introAmountPaise: 1900,
+      'ProofDesk Starter monthly autopay (₹99 first month, then ₹999/month).',
+    introAmountPaise: 9900,
     recurringAmountPaise: 99900,
     currency: 'INR',
     period: 'monthly',
@@ -118,8 +118,8 @@ const SUBSCRIPTION_PLANS: Record<SubscriptionPlanConfig['id'], SubscriptionPlanC
     id: 'pro',
     name: 'ProofDesk Pro',
     description:
-      'ProofDesk Pro monthly autopay (₹19 first month, then ₹2,999/month).',
-    introAmountPaise: 1900,
+      'ProofDesk Pro monthly autopay (₹99 first month, then ₹2,999/month).',
+    introAmountPaise: 9900,
     recurringAmountPaise: 299900,
     currency: 'INR',
     period: 'monthly',
@@ -307,7 +307,7 @@ async function handleCreateSubscription(
         addons: [
           {
             item: {
-              name: `${plan.name} — First month access`,
+              name: `${plan.name} — First month access (₹99 intro)`,
               amount: plan.introAmountPaise,
               currency: plan.currency,
             },

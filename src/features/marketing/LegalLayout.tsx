@@ -1,6 +1,7 @@
-import { ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { AnimatedBackdrop } from '../../components/shared/AnimatedBackdrop'
+import { ProofDeskLogo } from '../../components/shared/ProofDeskLogo'
 import { buttonVariants } from '../../components/ui/buttonVariants'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -15,69 +16,67 @@ export function LegalLayout({
   children: ReactNode
 }) {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link
-            to="/"
-            className="flex items-center gap-2 font-semibold tracking-tight text-slate-900"
-          >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-sky-400">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <span>ProofDesk</span>
+    <div className="relative min-h-screen overflow-x-clip bg-pine-900 text-sage-50">
+      <AnimatedBackdrop variant="auth" />
+
+      <header className="relative z-20 border-b border-sage-200/12 bg-pine-900/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link to="/" className="transition-opacity hover:opacity-85">
+            <ProofDeskLogo showBrandTag size="sm" />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <Link
               to="/login"
-              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
               Sign in
             </Link>
             <Link to="/signup" className={buttonVariants({ size: 'sm' })}>
-              Get started
+              Get Started
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-10">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+      <main className="relative z-10 mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <article className="pd-animate-enter rounded-3xl border border-sage-200/15 bg-pine-800/80 p-6 backdrop-blur-md sm:p-10">
+          <p className="pd-mono text-[10px] uppercase tracking-[0.16em] text-mint-400">
+            Legal Record · Last updated {updatedAt}
+          </p>
+          <h1 className="pd-display mt-2 text-3xl font-semibold tracking-tight text-sage-50">
             {title}
           </h1>
-          <p className="mt-1 text-xs text-slate-500">Last updated: {updatedAt}</p>
-          <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-700">
+          <div className="mt-8 space-y-6 border-t border-sage-200/12 pt-8 text-sm leading-relaxed text-sage-100/90 [&_h2]:font-semibold [&_h2]:text-sage-50 [&_strong]:text-sage-200">
             {children}
           </div>
-        </div>
+        </article>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-slate-500 sm:px-6">
-          <div className="flex items-center gap-2 font-medium text-slate-800">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-sky-400">
-              <ShieldCheck className="h-3.5 w-3.5" />
-            </div>
-            <span>© {CURRENT_YEAR} Khronax — ProofDesk</span>
+      <footer className="relative z-10 border-t border-sage-200/12 bg-pine-950">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-moss-400 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <ProofDeskLogo showBrandTag={false} size="sm" />
+            <span className="pd-mono text-[10px] uppercase tracking-[0.12em]">
+              © {CURRENT_YEAR} Khronax
+            </span>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Link to="/terms" className="hover:text-slate-900">
+          <div className="pd-mono flex flex-wrap items-center gap-5 text-[11px] uppercase tracking-[0.08em]">
+            <Link to="/terms" className="hover:text-sage-50">
               Terms
             </Link>
-            <Link to="/privacy" className="hover:text-slate-900">
+            <Link to="/privacy" className="hover:text-sage-50">
               Privacy
             </Link>
-            <Link to="/refunds" className="hover:text-slate-900">
+            <Link to="/refunds" className="hover:text-sage-50">
               Refunds
             </Link>
             <a
               href="mailto:billing@khronax.online"
-              className="hover:text-slate-900"
+              className="hover:text-sage-50"
             >
               billing@khronax.online
             </a>
-            <Link to="/login" className="hover:text-slate-900">
+            <Link to="/login" className="hover:text-sage-50">
               Sign in
             </Link>
           </div>

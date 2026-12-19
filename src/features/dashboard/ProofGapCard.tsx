@@ -73,11 +73,11 @@ export function ProofGapCard({
   }
 
   return (
-    <Card className="mb-6 border-slate-200/90 bg-white">
+    <Card className="mb-6">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 text-sky-600" />
+            <Sparkles className="h-4 w-4 text-sky-400" />
             <CardTitle>ProofGap Readiness Engine</CardTitle>
             <Badge tone={getScoreTone(analysis.readinessScore)}>
               {loading ? 'Analyzing…' : `${analysis.readinessScore}% Ready`}

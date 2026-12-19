@@ -1,10 +1,11 @@
 import {
+  CalendarClock,
   Check,
   CheckCircle2,
   CreditCard,
   Lock,
   Minus,
-  Receipt,
+  RefreshCw,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,43 +22,44 @@ import {
 import { useToast } from '../../hooks/useToast'
 import { cn } from '../../lib/utils'
 import {
-  createRazorpayOrder,
+  createRazorpaySubscription,
   ensureRazorpayScriptLoaded,
   getRazorpayKeyId,
-  verifyRazorpayPayment,
+  verifyRazorpaySubscription,
   type BillingPlanId,
+  type VerifySubscriptionResponse,
 } from '../../services/billingService'
 import type { Organization } from '../../types/domain'
 
-interface OneTimePlan {
+interface SubscriptionPlanOption {
   id: BillingPlanId
   name: string
-  priceLabel: string
-  amountPaise: number
+  introLabel: string
+  recurringLabel: string
   description: string
   features: string[]
   recommended?: boolean
 }
 
-const PLAN_OPTIONS: OneTimePlan[] = [
+const PLAN_OPTIONS: SubscriptionPlanOption[] = [
   {
     id: 'starter',
     name: 'Starter',
-    priceLabel: '₹999',
-    amountPaise: 99900,
+    introLabel: '₹99',
+    recurringLabel: '₹999',
     description: 'For small B2B teams responding to customer security reviews.',
     features: [
       'Up to 5 workspace members',
       'Up to 25 security questionnaires',
-      'Private evidence vault & ProofGap Engine',
+      'ProofGap Engine & Trust Snapshot export',
       'Reusable Answer Vault & Excel exports',
     ],
   },
   {
     id: 'pro',
     name: 'Pro',
-    priceLabel: '₹2,999',
-    amountPaise: 299900,
+    introLabel: '₹99',
+    recurringLabel: '₹2,999',
     description: 'For growing SaaS teams handling frequent enterprise diligence.',
     recommended: true,
     features: [
@@ -79,29 +81,18 @@ const COMPARISON_ROWS = [
   { label: 'Priority email support', starter: false, pro: true },
 ]
 
-interface SavedReceipt {
-  planId: BillingPlanId
+interface VerifiedSubscriptionState extends VerifySubscriptionResponse {
   planName: string
-  priceLabel: string
-  orderId: string
-  paymentId: string
-  purchasedAt: string
+  recurringLabel: string
+  nextChargeDate: string
 }
 
-function receiptStorageKey(orgId?: string): string {
-  return `proofdesk_receipts_${orgId ?? 'default'}`
-}
-
-function loadSavedReceipts(orgId?: string): SavedReceipt[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = window.localStorage.getItem(receiptStorageKey(orgId))
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? (parsed as SavedReceipt[]) : []
-  } catch {
-    return []
-  }
+function formatRenewalDate(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }
 
 export function BillingCard({
@@ -116,11 +107,8 @@ export function BillingCard({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [receipts, setReceipts] = useState<SavedReceipt[]>(() =>
-    loadSavedReceipts(organization?.id),
-  )
-  const [latestConfirmation, setLatestConfirmation] =
-    useState<SavedReceipt | null>(null)
+  const [verifiedSub, setVerifiedSub] =
+    useState<VerifiedSubscriptionState | null>(null)
 
   const outcomeHandledRef = useRef(false)
 
@@ -129,13 +117,13 @@ export function BillingCard({
 
   const keyId = getRazorpayKeyId()
 
-  const handlePurchase = async () => {
+  const handleStartSubscription = async () => {
     setError(null)
     setNotice(null)
-    setLatestConfirmation(null)
+    setVerifiedSub(null)
 
     if (!keyId) {
-      setError('Payment key is not configured for this environment.')
+      setError('Billing public key is not configured for this environment.')
       return
     }
 
@@ -149,27 +137,24 @@ export function BillingCard({
         throw new Error('Payment checkout is unavailable in this browser.')
       }
 
-      const receiptPrefix = organization ? organization.slug.slice(0, 16) : 'org'
-      const order = await createRazorpayOrder({
-        amount: selectedPlan.amountPaise,
-        currency: 'INR',
-        receipt: `${receiptPrefix}_${Date.now()}`.slice(0, 40),
+      const subscription = await createRazorpaySubscription({
+        plan_id: selectedPlan.id,
+        organization_id: organization?.id,
+        organization_name: organization?.name,
+        customer_email: userEmail,
       })
 
       const checkout = new window.Razorpay({
         key: keyId,
-        amount: order.amount,
-        currency: order.currency,
+        subscription_id: subscription.subscription_id,
         name: 'ProofDesk',
-        description: `${selectedPlan.name} Plan — One-Time Payment`,
-        order_id: order.order_id,
+        description: `${selectedPlan.name} — ₹99 today, then ${selectedPlan.recurringLabel}/month autopay`,
         prefill: {
           name: organization?.name,
           email: userEmail,
         },
         notes: {
           plan: selectedPlan.id,
-          billing_type: 'one_time',
           ...(organization ? { organization_id: organization.id } : {}),
         },
         theme: {
@@ -178,7 +163,7 @@ export function BillingCard({
         modal: {
           ondismiss: () => {
             if (!outcomeHandledRef.current) {
-              setNotice('Checkout was closed before payment was completed.')
+              setNotice('Subscription authorization was closed before completion.')
               pushToast({
                 tone: 'info',
                 title: 'Checkout cancelled',
@@ -191,43 +176,34 @@ export function BillingCard({
         handler: async (result) => {
           outcomeHandledRef.current = true
           try {
-            if (!result.razorpay_order_id) {
-              throw new Error('Order reference was missing from payment response.')
+            if (!result.razorpay_subscription_id) {
+              throw new Error('Subscription reference was missing from callback.')
             }
 
-            const verification = await verifyRazorpayPayment({
-              razorpay_order_id: result.razorpay_order_id,
+            const verification = await verifyRazorpaySubscription({
               razorpay_payment_id: result.razorpay_payment_id,
+              razorpay_subscription_id: result.razorpay_subscription_id,
               razorpay_signature: result.razorpay_signature,
             })
 
-            const receipt: SavedReceipt = {
-              planId: selectedPlan.id,
+            const nextChargeDate = formatRenewalDate(subscription.next_charge_at)
+            setVerifiedSub({
+              ...verification,
               planName: selectedPlan.name,
-              priceLabel: selectedPlan.priceLabel,
-              orderId: verification.order_id,
-              paymentId: verification.payment_id,
-              purchasedAt: new Date().toISOString(),
-            }
-
-            const nextReceipts = [receipt, ...receipts]
-            setReceipts(nextReceipts)
-            setLatestConfirmation(receipt)
-            window.localStorage.setItem(
-              receiptStorageKey(organization?.id),
-              JSON.stringify(nextReceipts),
-            )
+              recurringLabel: selectedPlan.recurringLabel,
+              nextChargeDate,
+            })
 
             pushToast({
               tone: 'success',
-              title: `${selectedPlan.name} purchase verified`,
-              description: `Order ${verification.order_id} confirmed.`,
+              title: `${selectedPlan.name} autopay active`,
+              description: `₹99 intro verified. Next charge ${selectedPlan.recurringLabel} on ${nextChargeDate}.`,
             })
           } catch (verifyErr) {
             const msg =
               verifyErr instanceof Error
                 ? verifyErr.message
-                : 'Payment verification failed.'
+                : 'Subscription verification failed.'
             setError(msg)
             pushToast({
               tone: 'error',
@@ -243,11 +219,12 @@ export function BillingCard({
       checkout.on('payment.failed', (failure) => {
         outcomeHandledRef.current = true
         const description =
-          failure?.error?.description ?? 'Payment could not be completed.'
+          failure?.error?.description ??
+          'Autopay authorization could not be completed.'
         setError(description)
         pushToast({
           tone: 'error',
-          title: 'Payment failed',
+          title: 'Authorization failed',
           description,
         })
         setLoading(false)
@@ -255,9 +232,11 @@ export function BillingCard({
 
       checkout.open()
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Unable to start checkout.'
-      setError(msg)
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to start subscription checkout.',
+      )
       setLoading(false)
     }
   }
@@ -268,31 +247,42 @@ export function BillingCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CreditCard className="h-4 w-4 text-slate-500" />
-            <CardTitle>Plans & one-time purchase</CardTitle>
+            <CardTitle>Subscription &amp; autopay billing</CardTitle>
           </div>
-          <Badge tone={latestConfirmation ? 'success' : 'neutral'}>
-            {latestConfirmation ? 'Purchase verified' : 'One-time payment only'}
+          <Badge tone={verifiedSub ? 'success' : 'info'}>
+            {verifiedSub ? (
+              'Autopay active'
+            ) : (
+              <span className="flex items-center gap-1">
+                <RefreshCw className="h-3 w-3" />
+                <span>₹99 intro month · Cancel anytime</span>
+              </span>
+            )}
           </Badge>
         </div>
         <CardDescription>
-          Pay once via Razorpay checkout. Neither plan has recurring fees or automatic renewals.
+          Start today for <strong>₹99</strong> for your first 30 days. After one month, Razorpay autopay renews your selected plan automatically (<strong>₹999/mo</strong> Starter or <strong>₹2,999/mo</strong> Pro).
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-6">
         {error && <Alert tone="error">{error}</Alert>}
         {notice && <Alert tone="info">{notice}</Alert>}
-        {latestConfirmation && (
+        {verifiedSub && (
           <Alert tone="success">
             <div className="flex flex-col gap-1">
               <span className="flex items-center gap-1.5 font-medium">
                 <CheckCircle2 className="h-4 w-4" />
-                {latestConfirmation.planName} ({latestConfirmation.priceLabel}{' '}
-                one-time) confirmed
+                {verifiedSub.planName} autopay mandate verified
+              </span>
+              <span className="text-xs">
+                Today&apos;s intro charge: <strong>₹99</strong> · Next recurring charge:{' '}
+                <strong>{verifiedSub.recurringLabel}</strong> on{' '}
+                <strong>{verifiedSub.nextChargeDate}</strong>
               </span>
               <span className="font-mono text-[11px]">
-                Order ID: {latestConfirmation.orderId} · Payment ID:{' '}
-                {latestConfirmation.paymentId}
+                Subscription: {verifiedSub.subscription_id} · Payment:{' '}
+                {verifiedSub.payment_id}
               </span>
             </div>
           </Alert>
@@ -327,14 +317,24 @@ export function BillingCard({
 
                   <div className="mt-3 flex items-baseline gap-2">
                     <span className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
-                      {plan.priceLabel}
+                      {plan.introLabel}
                     </span>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      One-time payment
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      first month
                     </span>
                   </div>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Then{' '}
+                      <strong className="text-slate-800 dark:text-slate-200">
+                        {plan.recurringLabel}/month
+                      </strong>{' '}
+                      autopay after 30 days
+                    </span>
+                  </p>
 
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                  <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-300">
                     {plan.description}
                   </p>
 
@@ -360,11 +360,12 @@ export function BillingCard({
             <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
               <Lock className="h-3.5 w-3.5 text-slate-500" />
               <span>
-                {selectedPlan.name}: {selectedPlan.priceLabel} one-time payment
+                {selectedPlan.name}: {selectedPlan.introLabel} today →{' '}
+                {selectedPlan.recurringLabel}/month autopay after 30 days
               </span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Verified server-side with HMAC-SHA256. Review{' '}
+              Verified server-side with HMAC-SHA256. Cancel anytime before renewal. Review{' '}
               <Link to="/terms" className="underline hover:text-slate-900 dark:hover:text-white">
                 Terms
               </Link>{' '}
@@ -378,12 +379,12 @@ export function BillingCard({
 
           <Button
             type="button"
-            onClick={handlePurchase}
+            onClick={handleStartSubscription}
             loading={loading}
             disabled={!keyId}
             className="shrink-0"
           >
-            Pay {selectedPlan.priceLabel} (One-Time)
+            Start Autopay · {selectedPlan.introLabel} today
           </Button>
         </div>
 
@@ -394,10 +395,10 @@ export function BillingCard({
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-navy-800 dark:text-slate-300">
                 <th className="px-4 py-2.5 font-semibold">Feature</th>
                 <th className="px-4 py-2.5 text-center font-semibold">
-                  Starter (₹999)
+                  Starter (₹99 → ₹999/mo)
                 </th>
                 <th className="px-4 py-2.5 text-center font-semibold">
-                  Pro (₹2,999)
+                  Pro (₹99 → ₹2,999/mo)
                 </th>
               </tr>
             </thead>
@@ -437,40 +438,6 @@ export function BillingCard({
               ))}
             </tbody>
           </table>
-        </div>
-
-        {/* Order History */}
-        <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
-            <Receipt className="h-3.5 w-3.5 text-slate-500" />
-            <span>Verified purchase receipts (saved in this browser)</span>
-          </div>
-          {receipts.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              No one-time purchases recorded in this browser yet. Server-side invoice history requires an orders database table.
-            </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-slate-100 text-xs dark:divide-slate-800">
-              {receipts.map((item) => (
-                <li
-                  key={item.paymentId}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2"
-                >
-                  <div>
-                    <span className="font-medium text-slate-900 dark:text-white">
-                      {item.planName} ({item.priceLabel})
-                    </span>
-                    <span className="ml-2 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                      {item.orderId} · {item.paymentId}
-                    </span>
-                  </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {new Date(item.purchasedAt).toLocaleDateString('en-IN')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </CardContent>
     </Card>

@@ -3,11 +3,40 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-navy-950: #070c17;
-  --color-navy-900: #0b1220;
-  --color-navy-800: #131c31;
-  --color-navy-700: #1e293b;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-pine-950: #071510;
+  --color-pine-900: #0b1f17;
+  --color-pine-800: #112b21;
+  --color-pine-700: #1a3d30;
+  --color-pine-600: #245241;
+  --color-sage-50: #f4f7f4;
+  --color-sage-100: #e7f0e9;
+  --color-sage-200: #d7e8dc;
+  --color-sage-300: #b8d3c0;
+  --color-moss-400: #94ada0;
+  --color-moss-500: #6b8779;
+  --color-mint-400: #6ee7b7;
+  --color-mint-500: #34d399;
+  /* Legacy aliases mapped harmoniously to Pine & Sage so every route aligns */
+  --color-paper-50: #f4f7f4;
+  --color-paper-100: #eaf2ec;
+  --color-paper-200: #d7e8dc;
+  --color-paper-300: #b8d3c0;
+  --color-ink-950: #071510;
+  --color-ink-900: #0b1f17;
+  --color-ink-700: #1f3c31;
+  --color-ink-500: #4c695c;
+  --color-ink-400: #759082;
+  --color-navy-950: #071510;
+  --color-navy-900: #0b1f17;
+  --color-navy-800: #112b21;
+  --color-navy-700: #1a3d30;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --pd-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -20,20 +49,63 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #0b1f17;
+    color: #f4f7f4;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
-  .dark body {
-    background-color: #070c17;
-    color: #f1f5f9;
+  *:focus-visible {
+    outline: 2px solid #6ee7b7;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes pd-fade-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.pd-display {
+  font-family: var(--font-display);
+}
+
+.pd-mono {
+  font-family: var(--font-mono);
+}
+
+.pd-dot-matrix {
+  background-image: radial-gradient(rgba(215, 232, 220, 0.14) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.pd-animate-enter {
+  animation: pd-fade-up 420ms var(--pd-ease-out) both;
+}
+
+.pd-animate-enter-delay-1 {
+  animation: pd-fade-up 420ms var(--pd-ease-out) 80ms both;
+}
+
+.pd-animate-enter-delay-2 {
+  animation: pd-fade-up 420ms var(--pd-ease-out) 150ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 
-  *:focus-visible {
-    outline: 2px solid #0284c7;
-    outline-offset: 2px;
+  .pd-animate-enter,
+  .pd-animate-enter-delay-1,
+  .pd-animate-enter-delay-2 {
+    animation: none !important;
   }
 }

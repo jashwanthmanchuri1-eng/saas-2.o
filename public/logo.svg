@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 40" fill="none">
-  <rect x="2" y="4" width="32" height="32" rx="8" fill="#0F172A" />
-  <path d="M18 9.5L26.5 13.25V19.5C26.5 24.65 22.88 29.18 18 30.5C13.12 29.18 9.5 24.65 9.5 19.5V13.25L18 9.5Z" stroke="#38BDF8" stroke-width="2" stroke-linejoin="round" />
-  <path d="M14.5 20.2L17 22.7L22 17.5" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-  <text x="44" y="26" fill="#0F172A" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.4">ProofDesk</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" fill="none">
+  <rect x="8" y="8" width="48" height="48" rx="11" fill="#D7E8DC" />
+  <rect x="18" y="17" width="28" height="30" rx="5" stroke="#0B1F17" stroke-width="2.3" />
+  <path d="M24 34L29 39L40 27" stroke="#0B1F17" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="68" y="36" fill="#F4F7F4" font-family="Space Grotesk, Inter, sans-serif" font-size="24" font-weight="600" letter-spacing="-0.03em">ProofDesk</text>
+  <text x="69" y="50" fill="#94ADA0" font-family="JetBrains Mono, monospace" font-size="9.5" letter-spacing="0.16em">BY KHRONAX</text>
 </svg>

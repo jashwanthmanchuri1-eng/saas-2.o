@@ -8,7 +8,8 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-navy-900',
+        'rounded-2xl border border-sage-200/15 bg-pine-800/80 text-sage-50 transition-colors duration-150',
+        'hover:border-sage-200/25',
         className,
       )}
       {...props}
@@ -22,10 +23,7 @@ export function CardHeader({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn(
-        'border-b border-slate-100 px-5 py-4 dark:border-slate-800',
-        className,
-      )}
+      className={cn('border-b border-sage-200/12 px-5 py-4', className)}
       {...props}
     />
   )
@@ -38,7 +36,7 @@ export function CardTitle({
   return (
     <h2
       className={cn(
-        'text-sm font-semibold text-slate-900 dark:text-slate-100',
+        'pd-display text-sm font-semibold tracking-tight text-sage-50',
         className,
       )}
       {...props}
@@ -51,10 +49,7 @@ export function CardDescription({
   ...props
 }: HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p
-      className={cn('mt-0.5 text-xs text-slate-500 dark:text-slate-400', className)}
-      {...props}
-    />
+    <p className={cn('mt-0.5 text-xs text-moss-400', className)} {...props} />
   )
 }
 

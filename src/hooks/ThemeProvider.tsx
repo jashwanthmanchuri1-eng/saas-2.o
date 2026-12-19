@@ -1,15 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ThemeContext, type ThemeMode } from './themeContext'
 
-const THEME_STORAGE_KEY = 'proofdesk_theme'
+const THEME_STORAGE_KEY = 'proofdesk_pine_theme'
 
 function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light'
+  if (typeof window === 'undefined') return 'dark'
   const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
   if (stored === 'dark' || stored === 'light') return stored
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light'
+  // Signature Botanical Pine & Sage canvas.
+  return 'dark'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

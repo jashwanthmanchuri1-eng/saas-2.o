@@ -25,9 +25,9 @@ export function TermsPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">4. One-Time Plan Pricing & Payment</h2>
+        <h2 className="text-base font-semibold text-slate-900">4. Subscriptions &amp; Autopay Billing</h2>
         <p>
-          Paid plans are offered as <strong>one-time payments</strong> processed via Razorpay: <strong>₹999</strong> for ProofDesk Starter and <strong>₹2,999</strong> for ProofDesk Pro. There are no recurring billing charges or automatic renewals for these one-time plans. All prices are in INR.
+          Paid plans start with a <strong>₹99 introductory first month</strong> and automatically renew monthly via Razorpay Autopay at the selected plan rate (<strong>₹999/month</strong> for Starter or <strong>₹2,999/month</strong> for Pro) unless cancelled before the next renewal date. All prices are in INR.
         </p>
       </section>
 

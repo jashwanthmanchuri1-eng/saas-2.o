@@ -312,10 +312,10 @@ export function DashboardPage() {
         <Card>
           <CardContent className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Evidence documents
               </p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">
+              <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
                 {loading ? '—' : evidence.length}
               </p>
             </div>
@@ -328,10 +328,10 @@ export function DashboardPage() {
         <Card>
           <CardContent className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Questionnaires
               </p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">
+              <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
                 {loading ? '—' : questionnaires.length}
               </p>
             </div>
@@ -344,10 +344,10 @@ export function DashboardPage() {
         <Card>
           <CardContent className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Approved answers
               </p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">
+              <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
                 {loading ? '—' : `${approvedQuestions}/${totalQuestions}`}
               </p>
             </div>
@@ -360,10 +360,10 @@ export function DashboardPage() {
         <Card>
           <CardContent className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Missing evidence
               </p>
-              <p className="mt-1 text-2xl font-semibold text-slate-900">
+              <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
                 {loading ? '—' : missingEvidenceQuestions}
               </p>
             </div>

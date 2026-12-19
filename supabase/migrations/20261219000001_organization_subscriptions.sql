@@ -17,7 +17,7 @@ create table if not exists public.organization_subscriptions (
   ),
   razorpay_subscription_id text not null unique,
   razorpay_payment_id text,
-  intro_amount_paise integer not null default 1900,
+  intro_amount_paise integer not null default 9900,
   recurring_amount_paise integer not null,
   currency text not null default 'INR',
   current_period_start timestamptz,

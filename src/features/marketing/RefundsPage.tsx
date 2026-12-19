@@ -7,16 +7,16 @@ export function RefundsPage() {
       updatedAt="December 19, 2026"
     >
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">1. One-Time Purchase Model</h2>
+        <h2 className="text-base font-semibold text-slate-900">1. Introductory Month &amp; Autopay</h2>
         <p>
-          ProofDesk Starter (<strong>₹999</strong>) and ProofDesk Pro (<strong>₹2,999</strong>) are <strong>one-time payments</strong> with no recurring charges. You will not be billed again automatically after purchase.
+          New subscriptions begin with a <strong>₹99 introductory first month</strong> granting 30 days of workspace access. After 30 days, Razorpay Autopay renews automatically at <strong>₹999/month</strong> (Starter) or <strong>₹2,999/month</strong> (Pro) unless cancelled prior to renewal.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">2. Refund Eligibility</h2>
+        <h2 className="text-base font-semibold text-slate-900">2. Cancellation &amp; Refund Eligibility</h2>
         <p>
-          Duplicate charges, accidental double payments, or verified technical billing errors will be refunded in full to the original payment method within <strong>5–7 business days</strong> upon review. For other refund requests, please contact support within 7 days of purchase with your Razorpay Payment ID and Order ID.
+          You may cancel your autopay mandate anytime before the next billing date through your UPI/card mandate app or by emailing <strong>billing@khronax.online</strong>. Duplicate charges or verified billing errors are refunded within <strong>5–7 business days</strong>.
         </p>
       </section>
 

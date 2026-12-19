@@ -31,8 +31,8 @@ const HELP_FAQS = [
     a: 'Whenever you approve an answer in any questionnaire, it becomes searchable for future questionnaires in the same organization. Matching suggestions appear automatically in the editor and always require human review before approval.',
   },
   {
-    q: 'Are Starter and Pro one-time payments?',
-    a: 'Yes. ProofDesk Starter is ₹999 once and ProofDesk Pro is ₹2,999 once. There are no automatic renewals or recurring charges.',
+    q: 'How does the ₹99 starter subscription and autopay work?',
+    a: 'You pay ₹99 today for your first 30 days of access. After one month, Razorpay autopay renews at ₹999/month for Starter or ₹2,999/month for Pro. You can cancel anytime before your renewal date.',
   },
   {
     q: 'How do I export a completed questionnaire?',
@@ -89,7 +89,7 @@ export function HelpPage() {
               <CardTitle>Frequently asked questions</CardTitle>
             </div>
             <CardDescription>
-              Quick guides for managing evidence, questionnaires, and one-time plans.
+              Quick guides for managing evidence, questionnaires, and subscription autopay.
             </CardDescription>
           </CardHeader>
           <CardContent className="divide-y divide-slate-100 p-0 dark:divide-slate-800">

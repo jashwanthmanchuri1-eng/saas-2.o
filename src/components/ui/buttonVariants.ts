@@ -5,19 +5,19 @@ export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-navy-900 text-white hover:bg-navy-800 focus-visible:ring-slate-900 shadow-xs',
+    'bg-sage-200 text-pine-900 border border-sage-200 hover:bg-mint-400 hover:border-mint-400 focus-visible:ring-mint-400 font-semibold',
   secondary:
-    'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-slate-400 shadow-xs',
+    'bg-pine-800 text-sage-50 border border-sage-200/20 hover:border-sage-200/45 hover:bg-pine-700 focus-visible:ring-sage-200',
   ghost:
-    'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-400',
+    'bg-transparent text-moss-400 hover:bg-sage-200/10 hover:text-sage-50 focus-visible:ring-sage-200',
   danger:
-    'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-600 shadow-xs',
+    'bg-amber-600 text-white border border-amber-500 hover:bg-amber-500 focus-visible:ring-amber-400',
 }
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'h-8 px-3 text-xs gap-1.5',
-  md: 'h-9 px-3.5 text-sm gap-2',
-  lg: 'h-10 px-4 text-sm gap-2',
+  md: 'h-9 px-4 text-sm gap-2',
+  lg: 'h-11 px-5 text-sm gap-2',
 }
 
 export interface ButtonStyleOptions {
@@ -33,8 +33,9 @@ export function buttonVariants({
   className,
 }: ButtonStyleOptions = {}): string {
   return cn(
-    'inline-flex items-center justify-center rounded-lg font-medium transition-colors',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
+    'inline-flex items-center justify-center rounded-xl font-medium transition-all duration-150',
+    'active:scale-[0.98]',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-pine-900',
     'disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
