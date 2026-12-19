@@ -29,6 +29,11 @@ import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
 import { cn, formatDate } from '../../lib/utils'
 import {
+  SAMPLE_CUSTOMER_NAME,
+  SAMPLE_QUESTIONNAIRE_TITLE,
+  SAMPLE_SECURITY_QUESTIONS,
+} from '../../lib/sampleQuestionnaire'
+import {
   createQuestionnaire,
   deleteQuestionnaire,
   listQuestionnaires,
@@ -67,6 +72,7 @@ export function QuestionnairesPage() {
   >([])
   const [sourceFileName, setSourceFileName] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [loadingSample, setLoadingSample] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   const activeOrgId = activeOrganization?.id ?? ''
@@ -168,6 +174,31 @@ export function QuestionnairesPage() {
     }
   }
 
+  const handleLoadSample = async () => {
+    if (!activeOrganization || !user) return
+    setActionError(null)
+    setLoadingSample(true)
+    try {
+      const created = await createQuestionnaire({
+        organizationId: activeOrganization.id,
+        userId: user.id,
+        title: SAMPLE_QUESTIONNAIRE_TITLE,
+        customerName: SAMPLE_CUSTOMER_NAME,
+        sourceFileName: null,
+        questions: SAMPLE_SECURITY_QUESTIONS,
+      })
+      navigate(`/questionnaires/${created.id}`)
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to load sample questionnaire.',
+      )
+    } finally {
+      setLoadingSample(false)
+    }
+  }
+
   const handleDelete = async (questionnaireId: string) => {
     if (!activeOrganization || !user) return
     setActionError(null)
@@ -211,6 +242,18 @@ export function QuestionnairesPage() {
       <PageHeader
         title="Questionnaires"
         description={`Create manually or import .xlsx, .xls, and .csv questionnaires for ${activeOrganization.name}.`}
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            loading={loadingSample}
+            onClick={handleLoadSample}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Try sample (12 questions)</span>
+          </Button>
+        }
       />
 
       {error && (

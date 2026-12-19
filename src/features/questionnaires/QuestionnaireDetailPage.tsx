@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpenCheck,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -37,11 +38,16 @@ import {
   listEvidenceDocuments,
 } from '../../services/evidenceService'
 import {
+  findMatchingApprovedAnswers,
+  type ApprovedLibraryEntry,
+} from '../../lib/answerLibrary'
+import {
   addQuestionToQuestionnaire,
   deleteQuestionnaireQuestion,
   exportQuestionnaireToExcel,
   getQuestionnaireDetail,
   getServerAiDraftStatus,
+  listApprovedAnswerLibrary,
   saveQuestionAnswer,
   updateQuestionnaireQuestion,
   updateQuestionnaireStatus,
@@ -115,6 +121,7 @@ export function QuestionnaireDetailPage() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [aiNotice, setAiNotice] = useState<string | null>(null)
+  const [answerLibrary, setAnswerLibrary] = useState<ApprovedLibraryEntry[]>([])
 
   // Header status & export state
   const [updatingStatus, setUpdatingStatus] = useState(false)
@@ -132,8 +139,9 @@ export function QuestionnaireDetailPage() {
     Promise.all([
       getQuestionnaireDetail(activeOrgId, questionnaireId),
       listEvidenceDocuments(activeOrgId),
+      listApprovedAnswerLibrary(activeOrgId).catch(() => []),
     ])
-      .then(([detail, docs]) => {
+      .then(([detail, docs, library]) => {
         if (cancelled) return
         setDetailState({
           key: `${activeOrgId}:${questionnaireId}`,
@@ -142,6 +150,7 @@ export function QuestionnaireDetailPage() {
           evidenceDocs: docs,
           error: null,
         })
+        setAnswerLibrary(library)
         const firstItem = detail.items[0] ?? null
         setSelectedQuestionId(firstItem?.question.id ?? null)
         setAnswerText(firstItem?.answer?.answer_text ?? '')
@@ -817,6 +826,59 @@ export function QuestionnaireDetailPage() {
                     {aiNotice}
                   </Alert>
                 )}
+
+                {(() => {
+                  const matches = findMatchingApprovedAnswers(
+                    selectedItem.question.question_text,
+                    answerLibrary,
+                    selectedItem.question.id,
+                  )
+                  if (matches.length === 0) return null
+                  return (
+                    <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-3.5">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                        <BookOpenCheck className="h-3.5 w-3.5 text-sky-700" />
+                        <span>Reusable Answer Vault matches ({matches.length})</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-600">
+                        Previously approved answers from your organization. Applying copies into the editor for review.
+                      </p>
+                      <div className="mt-2.5 space-y-2">
+                        {matches.map(({ entry, score }) => (
+                          <div
+                            key={entry.question_id}
+                            className="rounded-md border border-slate-200 bg-white p-2.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="truncate text-[11px] font-medium text-slate-700">
+                                {entry.questionnaire_title}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <Badge tone="info">{score}% match</Badge>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setAnswerText(entry.answer_text)
+                                    setSaveMessage(
+                                      `Loaded approved answer from "${entry.questionnaire_title}". Review and save to approve.`,
+                                    )
+                                  }}
+                                >
+                                  Use as draft
+                                </Button>
+                              </div>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">
+                              {entry.answer_text}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">

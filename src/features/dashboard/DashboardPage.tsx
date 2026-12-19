@@ -26,7 +26,13 @@ import { useOrganization } from '../../hooks/useOrganization'
 import { formatDate } from '../../lib/utils'
 import { listAuditLogs } from '../../services/auditService'
 import { listEvidenceDocuments } from '../../services/evidenceService'
-import { listQuestionnaires } from '../../services/questionnaireService'
+import {
+  listOrganizationSecurityQuestions,
+  listQuestionnaires,
+  type OrganizationSecurityQuestion,
+} from '../../services/questionnaireService'
+import { analyzeProofGaps } from '../../lib/proofGap'
+import { ProofGapCard } from './ProofGapCard'
 import type {
   AuditLogEntry,
   EvidenceDocument,
@@ -37,6 +43,7 @@ interface DashboardData {
   orgId: string
   evidence: EvidenceDocument[]
   questionnaires: QuestionnaireSummary[]
+  securityQuestions: OrganizationSecurityQuestion[]
   auditLogs: AuditLogEntry[]
   error: string | null
 }
@@ -47,6 +54,7 @@ export function DashboardPage() {
     orgId: '',
     evidence: [],
     questionnaires: [],
+    securityQuestions: [],
     auditLogs: [],
     error: null,
   })
@@ -61,14 +69,16 @@ export function DashboardPage() {
     Promise.all([
       listEvidenceDocuments(activeOrgId),
       listQuestionnaires(activeOrgId),
+      listOrganizationSecurityQuestions(activeOrgId),
       listAuditLogs(activeOrgId, 8),
     ])
-      .then(([docs, qList, logs]) => {
+      .then(([docs, qList, secQuestions, logs]) => {
         if (cancelled) return
         setDataState({
           orgId: activeOrgId,
           evidence: docs,
           questionnaires: qList,
+          securityQuestions: secQuestions,
           auditLogs: logs,
           error: null,
         })
@@ -79,6 +89,7 @@ export function DashboardPage() {
           orgId: activeOrgId,
           evidence: [],
           questionnaires: [],
+          securityQuestions: [],
           auditLogs: [],
           error:
             err instanceof Error
@@ -126,8 +137,10 @@ export function DashboardPage() {
   const loading = dataState.orgId !== activeOrgId
   const evidence = loading ? [] : dataState.evidence
   const questionnaires = loading ? [] : dataState.questionnaires
+  const securityQuestions = loading ? [] : dataState.securityQuestions
   const auditLogs = loading ? [] : dataState.auditLogs
   const error = loading ? null : dataState.error
+  const proofGapAnalysis = analyzeProofGaps(securityQuestions)
 
   const totalQuestions = questionnaires.reduce(
     (sum, q) => sum + q.question_count,
@@ -235,6 +248,15 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Unique ProofGap Readiness Engine */}
+      <ProofGapCard
+        organizationName={activeOrganization.name}
+        evidenceCount={evidence.length}
+        questionnaireCount={questionnaires.length}
+        analysis={proofGapAnalysis}
+        loading={loading}
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Recent questionnaires */}

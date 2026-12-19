@@ -17,6 +17,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
 import { updateOrganizationName } from '../../services/organizationService'
 import type { Organization, OrganizationRole } from '../../types/domain'
+import { BillingCard } from './BillingCard'
 
 function OrganizationProfileForm({
   organization,
@@ -170,6 +171,12 @@ export function SettingsPage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Billing & Razorpay Subscription */}
+        <BillingCard
+          organization={activeOrganization}
+          userEmail={user?.email ?? undefined}
+        />
       </div>
     </div>
   )

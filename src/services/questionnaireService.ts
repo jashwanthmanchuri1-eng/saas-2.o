@@ -635,6 +635,147 @@ export async function exportQuestionnaireToExcel(params: {
   return fileName
 }
 
+export interface OrganizationSecurityQuestion {
+  id: string
+  question_text: string
+  approval_status: AnswerApprovalStatus
+}
+
+/**
+ * Fetches all questions and their current approval status for the active organization.
+ * Used by the ProofGap Readiness Analyzer to compute real evidence coverage by security domain.
+ */
+export async function listOrganizationSecurityQuestions(
+  organizationId: string,
+): Promise<OrganizationSecurityQuestion[]> {
+  const supabase = requireSupabaseClient()
+
+  const { data: questions, error: qError } = await supabase
+    .from('questionnaire_questions')
+    .select('id, question_text')
+    .eq('organization_id', organizationId)
+
+  if (qError) {
+    throw new Error(qError.message)
+  }
+
+  if (!questions || questions.length === 0) {
+    return []
+  }
+
+  const questionIds = questions.map((q) => q.id)
+  const { data: answers, error: aError } = await supabase
+    .from('questionnaire_answers')
+    .select('question_id, approval_status')
+    .eq('organization_id', organizationId)
+    .in('question_id', questionIds)
+
+  if (aError) {
+    throw new Error(aError.message)
+  }
+
+  const statusByQuestionId = new Map<string, AnswerApprovalStatus>()
+  for (const answer of answers ?? []) {
+    statusByQuestionId.set(answer.question_id, answer.approval_status)
+  }
+
+  return questions.map((question) => ({
+    id: question.id,
+    question_text: question.question_text,
+    approval_status: statusByQuestionId.get(question.id) ?? 'missing_evidence',
+  }))
+}
+
+/**
+ * Fetches approved answers across all questionnaires in the active organization
+ * so teams can reuse verified responses in new customer questionnaires.
+ */
+export async function listApprovedAnswerLibrary(
+  organizationId: string,
+): Promise<
+  Array<{
+    question_id: string
+    questionnaire_id: string
+    questionnaire_title: string
+    question_text: string
+    answer_text: string
+    updated_at: string
+  }>
+> {
+  const supabase = requireSupabaseClient()
+
+  const { data: answers, error: aError } = await supabase
+    .from('questionnaire_answers')
+    .select('question_id, answer_text, updated_at')
+    .eq('organization_id', organizationId)
+    .eq('approval_status', 'approved')
+    .not('answer_text', 'is', null)
+
+  if (aError) {
+    throw new Error(aError.message)
+  }
+
+  const nonEmptyAnswers = (answers ?? []).filter(
+    (row): row is { question_id: string; answer_text: string; updated_at: string } =>
+      typeof row.answer_text === 'string' && row.answer_text.trim().length > 0,
+  )
+
+  if (nonEmptyAnswers.length === 0) {
+    return []
+  }
+
+  const questionIds = nonEmptyAnswers.map((a) => a.question_id)
+  const { data: questions, error: qError } = await supabase
+    .from('questionnaire_questions')
+    .select('id, questionnaire_id, question_text')
+    .eq('organization_id', organizationId)
+    .in('id', questionIds)
+
+  if (qError) {
+    throw new Error(qError.message)
+  }
+
+  const questionnaireIds = Array.from(
+    new Set((questions ?? []).map((q) => q.questionnaire_id)),
+  )
+  const titleById = new Map<string, string>()
+
+  if (questionnaireIds.length > 0) {
+    const { data: questionnaires, error: qnError } = await supabase
+      .from('questionnaires')
+      .select('id, title')
+      .eq('organization_id', organizationId)
+      .in('id', questionnaireIds)
+
+    if (qnError) {
+      throw new Error(qnError.message)
+    }
+
+    for (const qn of questionnaires ?? []) {
+      titleById.set(qn.id, qn.title)
+    }
+  }
+
+  const questionById = new Map(
+    (questions ?? []).map((q) => [q.id, q]),
+  )
+
+  return nonEmptyAnswers
+    .map((answer) => {
+      const question = questionById.get(answer.question_id)
+      if (!question) return null
+      return {
+        question_id: answer.question_id,
+        questionnaire_id: question.questionnaire_id,
+        questionnaire_title: titleById.get(question.questionnaire_id) ?? 'Previous questionnaire',
+        question_text: question.question_text,
+        answer_text: answer.answer_text,
+        updated_at: answer.updated_at,
+      }
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+}
+
 export interface ServerAiDraftStatus {
   available: boolean
   message: string

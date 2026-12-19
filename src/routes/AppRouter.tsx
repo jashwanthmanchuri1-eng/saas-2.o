@@ -5,6 +5,26 @@ import { buttonVariants } from '../components/ui/buttonVariants'
 import { useAuth } from '../hooks/useAuth'
 import { ProtectedRoute } from './ProtectedRoute'
 
+const LandingPage = lazy(() =>
+  import('../features/marketing/LandingPage').then((m) => ({
+    default: m.LandingPage,
+  })),
+)
+const TermsPage = lazy(() =>
+  import('../features/marketing/TermsPage').then((m) => ({
+    default: m.TermsPage,
+  })),
+)
+const PrivacyPage = lazy(() =>
+  import('../features/marketing/PrivacyPage').then((m) => ({
+    default: m.PrivacyPage,
+  })),
+)
+const RefundsPage = lazy(() =>
+  import('../features/marketing/RefundsPage').then((m) => ({
+    default: m.RefundsPage,
+  })),
+)
 const LoginPage = lazy(() =>
   import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 )
@@ -89,7 +109,17 @@ export function AppRouter() {
     <BrowserRouter>
       <Suspense fallback={<LoadingScreen label="Loading page..." />}>
         <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path="/"
+            element={
+              <PublicAuthGate>
+                <LandingPage />
+              </PublicAuthGate>
+            }
+          />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/refunds" element={<RefundsPage />} />
 
           <Route
             path="/login"
