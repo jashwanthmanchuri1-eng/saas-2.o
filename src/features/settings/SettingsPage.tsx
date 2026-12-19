@@ -185,8 +185,8 @@ export function SettingsPage() {
                   aria-pressed={theme === 'light'}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                     theme === 'light'
-                      ? 'bg-neu-blue text-slate-950 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
-                      : 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                      ? 'bg-neu-pink text-zinc-900 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
+                      : 'text-zinc-700 hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white'
                   }`}
                 >
                   <Sun className="h-3.5 w-3.5" />
@@ -198,8 +198,8 @@ export function SettingsPage() {
                   aria-pressed={theme === 'dark'}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                     theme === 'dark'
-                      ? 'bg-neu-base text-[#4F7CFF] shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
-                      : 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                      ? 'bg-neu-base text-pink-300 shadow-[inset_-3px_-3px_6px_var(--neu-light),inset_3px_3px_6px_var(--neu-dark)]'
+                      : 'text-zinc-700 hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white'
                   }`}
                 >
                   <Moon className="h-3.5 w-3.5" />

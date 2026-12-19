@@ -150,14 +150,14 @@ export function LandingPage() {
     PREVIEW_STEPS.find((step) => step.id === activePreviewId) ?? PREVIEW_STEPS[0]
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-transparent text-neu-text">
+    <div className="theme-landing relative min-h-screen overflow-x-clip bg-transparent text-neu-text">
       <AnimatedBackdrop variant="landing" />
 
       {/* Soft Neumorphic Header */}
       <header className="sticky top-0 z-30 bg-neu-base/80 px-4 py-3.5 backdrop-blur-md sm:px-6">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <Link to="/" className="transition-opacity hover:opacity-90">
-            <BrandLogo size="sm" animate="nav" />
+            <BrandLogo size="sm" surface="dark" animate="nav" />
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-semibold text-neu-text md:flex">
@@ -530,7 +530,7 @@ export function LandingPage() {
             <div>
               <div className="flex items-center justify-between gap-2">
                 <Badge tone="info">Pro</Badge>
-                <Badge tone="warning">Recommended</Badge>
+                <Badge tone="neutral">Recommended</Badge>
               </div>
               <div className="mt-4 flex items-baseline gap-2">
                 <span className="text-4xl font-semibold text-neu-heading">
@@ -566,7 +566,7 @@ export function LandingPage() {
 
             <Link
               to="/signup"
-              className="button button--primary mt-8 inline-flex w-full items-center justify-center text-neu-accent"
+              className="button button--primary mt-8 inline-flex w-full items-center justify-center text-neu-heading"
             >
               Start Pro · ₹99
             </Link>
@@ -670,7 +670,7 @@ export function LandingPage() {
         <div className="card relative overflow-hidden flex flex-wrap items-center justify-between gap-4 !p-5 text-xs text-neu-text">
           <BrandWatermark variant="footer" />
           <div className="relative z-10 flex items-center gap-3">
-            <BrandLogo size="sm" animate="nav" />
+            <BrandLogo size="sm" surface="dark" animate="nav" />
             <span>© {CURRENT_YEAR} Khronax</span>
           </div>
           <div className="relative z-10 flex flex-wrap items-center gap-4 font-semibold">

@@ -13,7 +13,6 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BrandWatermark } from '../../components/shared/BrandWatermark'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { Alert } from '../../components/ui/Alert'
@@ -184,11 +183,8 @@ export function DashboardPage() {
 
   return (
     <div className="min-w-0">
-      <div className="relative">
-        <BrandWatermark variant="dashboard" />
-        <div className="relative z-10">
-          <PageHeader
-            title={welcomeTitle}
+      <PageHeader
+        title={welcomeTitle}
         description={`Security questionnaire workspace for ${activeOrganization.name}.`}
         actions={
           <>
@@ -205,8 +201,6 @@ export function DashboardPage() {
           </>
         }
       />
-        </div>
-      </div>
 
       {/* Quick Actions */}
       <div className="mb-6 flex flex-wrap items-center gap-2.5">
