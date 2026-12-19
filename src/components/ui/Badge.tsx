@@ -4,11 +4,11 @@ import { cn } from '../../lib/utils'
 export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-pine-700/70 text-sage-200 border-sage-200/20',
-  info: 'bg-sage-200/12 text-sage-200 border-sage-200/25',
-  success: 'bg-mint-500/15 text-mint-400 border-mint-400/30',
-  warning: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
-  danger: 'bg-rose-500/15 text-rose-300 border-rose-400/30',
+  neutral: 'bg-neu-base text-neu-heading shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
+  info: 'bg-neu-blue text-neu-heading shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
+  success: 'bg-neu-blue text-emerald-900 shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
+  warning: 'bg-neu-pink text-amber-900 shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
+  danger: 'bg-neu-pink text-rose-800 shadow-[-2px_-2px_6px_#ffffff,2px_2px_6px_#d0d0d0]',
 }
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -23,7 +23,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'pd-mono inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] whitespace-nowrap',
+        'inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap',
         TONE_CLASSES[tone],
         className,
       )}

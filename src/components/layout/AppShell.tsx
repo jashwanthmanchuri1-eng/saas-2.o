@@ -8,23 +8,19 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  Sun,
   X,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
-import { useTheme } from '../../hooks/useTheme'
 import { cn } from '../../lib/utils'
 import { AnimatedBackdrop } from '../shared/AnimatedBackdrop'
 import { ProofDeskLogo } from '../shared/ProofDeskLogo'
 import { Badge } from '../ui/Badge'
-import { Button } from '../ui/Button'
 
 interface NavItem {
   to: string
@@ -60,7 +56,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     activeRole,
     setActiveOrganizationId,
   } = useOrganization()
-  const { theme, toggleTheme } = useTheme()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -96,12 +91,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isDetailRoute = pathSegments.length > 1
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col border-r border-sage-200/12 bg-pine-950 text-moss-400">
+    <div className="flex h-full flex-col bg-neu-base px-3 py-4 text-neu-text shadow-[6px_0_20px_#d0d0d0]">
       {/* Brand */}
       <div
         className={cn(
-          'flex h-15 items-center border-b border-sage-200/12 px-4',
-          isCompact ? 'justify-center px-2' : 'justify-between',
+          'mb-4 flex h-12 items-center px-1',
+          isCompact ? 'justify-center' : 'justify-between',
         )}
       >
         <Link
@@ -119,7 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="rounded-lg p-1 text-moss-400 hover:bg-pine-800 hover:text-sage-50 lg:hidden"
+            className="button !min-h-9 !min-w-9 !p-0 lg:hidden"
             aria-label="Close navigation menu"
           >
             <X className="h-4 w-4" />
@@ -129,13 +124,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Active Organization Switcher */}
       {!isCompact && (
-        <div className="border-b border-sage-200/12 p-3">
-          <div className="mb-1.5 flex items-center justify-between px-1">
-            <span className="pd-mono text-[10px] font-medium uppercase tracking-[0.14em] text-moss-400">
+        <div className="inset mb-4 !p-3">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-neu-text">
               Workspace
             </span>
             {activeRole && (
-              <Badge tone={activeRole === 'owner' ? 'success' : 'neutral'}>
+              <Badge tone={activeRole === 'owner' ? 'info' : 'neutral'}>
                 {activeRole}
               </Badge>
             )}
@@ -145,7 +140,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label="Active organization"
               value={activeOrganization?.id ?? ''}
               onChange={(event) => setActiveOrganizationId(event.target.value)}
-              className="w-full rounded-xl border border-sage-200/15 bg-pine-900 px-2.5 py-2 text-xs font-medium text-sage-50 focus:border-mint-400 focus:outline-none"
+              className="neu-input w-full px-2.5 py-2 text-xs font-medium text-neu-heading"
             >
               {organizations.map((item) => (
                 <option key={item.organization.id} value={item.organization.id}>
@@ -160,16 +155,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 setMobileOpen(false)
                 navigate('/organizations')
               }}
-              className="w-full cursor-pointer rounded-xl border border-dashed border-sage-200/25 bg-pine-900 px-2.5 py-2 text-left text-xs text-sage-200 hover:border-mint-400"
+              className="button !min-h-9 w-full !rounded-xl !px-3 !text-xs"
             >
-              + Create an organization
+              + Create organization
             </button>
           )}
         </div>
       )}
 
       {/* Navigation Links */}
-      <nav className="flex-1 space-y-1 p-3" aria-label="Main navigation">
+      <nav className="flex-1 space-y-2 overflow-y-auto px-0.5 py-1" aria-label="Main navigation">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           return (
@@ -177,58 +172,60 @@ export function AppShell({ children }: { children: ReactNode }) {
               key={item.to}
               to={item.to}
               title={isCompact ? item.label : undefined}
+              aria-label={isCompact ? item.label : undefined}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center rounded-xl text-xs font-medium transition-colors',
+                  'flex items-center rounded-full text-xs font-semibold transition-all duration-150',
                   isCompact
-                    ? 'justify-center px-2 py-2.5'
-                    : 'gap-2.5 px-3 py-2.5',
+                    ? 'mx-auto h-10 w-10 justify-center p-0'
+                    : 'gap-2.5 px-3.5 py-2.5',
                   isActive
-                    ? 'bg-sage-200 text-pine-900 font-semibold'
-                    : 'text-moss-400 hover:bg-pine-800 hover:text-sage-50',
+                    ? 'bg-neu-base text-neu-accent shadow-[inset_-4px_-4px_10px_#ffffff,inset_4px_4px_10px_#d0d0d0]'
+                    : 'text-neu-text hover:text-neu-heading hover:shadow-[-4px_-4px_10px_#ffffff,4px_4px_10px_#d0d0d0]',
                 )
               }
             >
               <Icon className="h-4 w-4 shrink-0" />
-              {!isCompact && <span>{item.label}</span>}
+              {!isCompact && <span className="truncate">{item.label}</span>}
             </NavLink>
           )
         })}
       </nav>
 
       {/* Account Footer */}
-      <div className="border-t border-sage-200/12 p-3">
+      <div className="mt-4 space-y-2.5 pt-2">
         {!isCompact && (
-          <div className="mb-2.5 rounded-xl border border-sage-200/12 bg-pine-900 px-3 py-2">
-            <p className="truncate text-xs font-medium text-sage-50">
+          <div className="inset !p-3">
+            <p className="truncate text-xs font-semibold text-neu-heading">
               {(user?.user_metadata?.full_name as string | undefined) ||
                 'Account'}
             </p>
-            <p className="pd-mono truncate text-[10px] text-moss-400">
+            <p className="truncate font-mono text-[10px] text-neu-text">
               {user?.email}
             </p>
           </div>
         )}
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            loading={signingOut}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={signingOut}
             onClick={handleSignOut}
+            aria-label="Sign out"
             title={isCompact ? 'Sign out' : undefined}
             className={cn(
-              isCompact ? 'w-full justify-center px-2' : 'flex-1 justify-start',
+              'button !min-h-10 !text-xs flex items-center justify-center gap-2',
+              isCompact ? '!min-w-10 !p-0 mx-auto' : 'flex-1',
             )}
           >
             <LogOut className="h-3.5 w-3.5 shrink-0" />
-            {!isCompact && <span>Sign out</span>}
-          </Button>
+            {!isCompact && <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>}
+          </button>
           {!isCompact && (
             <button
               type="button"
               onClick={toggleCollapsed}
-              className="hidden rounded-xl p-2 text-moss-400 hover:bg-pine-800 hover:text-sage-50 lg:inline-flex"
+              className="button hidden !min-h-10 !min-w-10 !p-0 lg:inline-flex items-center justify-center"
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
             >
@@ -240,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="mt-1.5 hidden w-full items-center justify-center rounded-xl p-2 text-moss-400 hover:bg-pine-800 hover:text-sage-50 lg:flex"
+            className="button mx-auto hidden !min-h-10 !min-w-10 !p-0 lg:flex items-center justify-center"
             aria-label="Expand sidebar"
             title="Expand sidebar"
           >
@@ -252,14 +249,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   )
 
   return (
-    <div className="relative min-h-screen bg-pine-900 text-sage-50 lg:flex">
+    <div className="relative min-h-screen w-full overflow-x-clip bg-neu-base text-neu-text lg:flex">
       <AnimatedBackdrop variant="dashboard" />
 
-      {/* Desktop sidebar */}
+      {/* Desktop / Laptop sidebar */}
       <aside
         className={cn(
-          'hidden transition-all duration-200 lg:block lg:shrink-0',
-          collapsed ? 'lg:w-[68px]' : 'lg:w-64',
+          'hidden transition-all duration-150 lg:block lg:shrink-0',
+          collapsed ? 'lg:w-[76px]' : 'lg:w-56 xl:w-64',
         )}
       >
         <div className="sticky top-0 h-screen">{renderSidebar(collapsed)}</div>
@@ -269,10 +266,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-pine-950/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-neu-heading/30 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 h-full w-64 max-w-[82vw] shadow-2xl">
+          <aside className="relative z-10 h-full w-72 max-w-[85vw]">
             {renderSidebar(false)}
           </aside>
         </div>
@@ -280,12 +277,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-15 items-center justify-between gap-3 border-b border-sage-200/12 bg-pine-900/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 bg-neu-base/95 px-3.5 backdrop-blur-sm sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sage-200/20 bg-pine-800 px-2.5 py-1.5 text-xs font-medium text-sage-50 lg:hidden"
+              className="button !min-h-10 !min-w-10 !px-3 !text-xs inline-flex items-center gap-1.5 lg:hidden"
               aria-label="Open navigation menu"
             >
               <Menu className="h-4 w-4" />
@@ -294,7 +291,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <nav
               aria-label="Breadcrumb"
-              className="pd-mono flex min-w-0 items-center gap-1.5 text-[11px] uppercase tracking-[0.06em] text-moss-400"
+              className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-neu-text"
             >
               <span className="hidden truncate sm:inline">
                 {activeOrganization?.name ?? 'ProofDesk'}
@@ -303,8 +300,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 to={`/${primarySegment}`}
                 className={cn(
-                  'truncate font-medium hover:text-sage-50',
-                  !isDetailRoute && 'text-sage-50',
+                  'truncate font-semibold hover:text-neu-heading',
+                  !isDetailRoute && 'text-neu-heading',
                 )}
               >
                 {breadcrumbLabel}
@@ -312,7 +309,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {isDetailRoute && (
                 <>
                   <ChevronRight className="h-3 w-3 shrink-0" />
-                  <span className="truncate font-medium text-sage-50">
+                  <span className="truncate font-semibold text-neu-heading">
                     Detail
                   </span>
                 </>
@@ -323,56 +320,43 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="relative flex items-center gap-2">
             <button
               type="button"
-              onClick={toggleTheme}
-              aria-label={
-                theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
-              }
-              title={
-                theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
-              }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-sage-200/20 bg-pine-800 text-sage-200 hover:border-sage-200/45"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={() => setNotificationsOpen((prev) => !prev)}
               aria-label="Workspace notifications"
               title="Notifications"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-sage-200/20 bg-pine-800 text-sage-200 hover:border-sage-200/45"
+              className="button !min-h-10 !min-w-10 !p-0 inline-flex items-center justify-center"
             >
               <Bell className="h-4 w-4" />
             </button>
 
             {notificationsOpen && (
-              <div className="absolute top-11 right-0 z-30 w-72 rounded-2xl border border-sage-200/20 bg-pine-950 p-4 shadow-2xl">
+              <div className="card absolute top-13 right-0 z-30 w-72 !p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-sage-50">
+                  <p className="text-xs font-semibold text-neu-heading">
                     Workspace updates
                   </p>
                   <button
                     type="button"
                     onClick={() => setNotificationsOpen(false)}
-                    className="pd-mono text-[10px] uppercase text-moss-400 hover:text-sage-50"
+                    className="font-mono text-[10px] uppercase text-neu-text hover:text-neu-heading"
+                    aria-label="Close notifications"
                   >
                     Close
                   </button>
                 </div>
-                <div className="mt-3 space-y-2 text-xs">
-                  <div className="rounded-xl border border-sage-200/12 bg-pine-900 p-2.5">
-                    <p className="font-medium text-sage-50">Workspace ready</p>
-                    <p className="mt-0.5 text-[11px] text-moss-400">
-                      Manage plans &amp; billing inside Settings.
+                <div className="mt-3 space-y-2.5 text-xs">
+                  <div className="inset !p-3">
+                    <p className="font-semibold text-neu-heading">
+                      ₹99 intro subscription live
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neu-text">
+                      Start for ₹99 for 30 days, then ₹999/mo (Starter) or ₹2,999/mo (Pro) autopay in Settings.
                     </p>
                   </div>
-                  <div className="rounded-xl border border-sage-200/12 bg-pine-900 p-2.5">
-                    <p className="font-medium text-sage-50">No unread alerts</p>
-                    <p className="mt-0.5 text-[11px] text-moss-400">
+                  <div className="inset !p-3">
+                    <p className="font-semibold text-neu-heading">
+                      No unread alerts
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neu-text">
                       Recent events appear in the Overview audit trail.
                     </p>
                   </div>
@@ -382,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pd-animate-enter sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>

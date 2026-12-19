@@ -75,15 +75,17 @@ export function ProofGapCard({
   return (
     <Card className="mb-6">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 text-sky-400" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="chip !h-8 !w-8 !rounded-xl">
+              <Sparkles className="h-4 w-4" />
+            </span>
             <CardTitle>ProofGap Readiness Engine</CardTitle>
             <Badge tone={getScoreTone(analysis.readinessScore)}>
               {loading ? 'Analyzing…' : `${analysis.readinessScore}% Ready`}
             </Badge>
           </div>
-          <CardDescription className="mt-1">
+          <CardDescription className="mt-1.5">
             Live evidence-gap breakdown across your buyer questionnaires. Pinpoints which single security document to upload next.
           </CardDescription>
         </div>
@@ -98,7 +100,7 @@ export function ProofGapCard({
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="h-3.5 w-3.5" />
                 <span>Copied</span>
               </>
             ) : (
@@ -123,13 +125,13 @@ export function ProofGapCard({
 
       <CardContent>
         {loading ? (
-          <div className="flex items-center gap-2 py-4 text-xs text-slate-500">
+          <div className="flex items-center gap-2 py-4 text-xs text-neu-text">
             <Spinner />
             <span>Computing domain evidence coverage...</span>
           </div>
         ) : analysis.totalQuestions === 0 ? (
-          <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center">
-            <p className="text-xs text-slate-600">
+          <div className="inset flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <p className="text-xs text-neu-text">
               Import your first customer security questionnaire to unlock domain-level gap scoring and buyer-ready Trust Snapshots.
             </p>
             <Link
@@ -140,69 +142,67 @@ export function ProofGapCard({
             </Link>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
+            {/* Overall Readiness Progress */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-700">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-neu-heading">
                   Overall evidence-backed readiness
                 </span>
-                <span className="font-mono text-slate-600">
+                <span className="font-mono text-[11px] text-neu-text">
                   {analysis.approvedCount} approved · {analysis.pendingCount}{' '}
                   pending · {analysis.missingEvidenceCount} gaps
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="progress">
                 <div
-                  className="h-full rounded-full bg-slate-900 transition-all duration-300"
+                  className="progress__fill transition-all duration-300"
                   style={{ width: `${analysis.readinessScore}%` }}
                 />
               </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {/* Responsive Domain Grid: 1 col mobile -> 2 cols laptop -> 3 cols PC */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {analysis.domains.slice(0, 6).map((domain) => (
-                <div
-                  key={domain.id}
-                  className="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5"
-                >
+                <div key={domain.id} className="inset !p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
+                    <span className="text-xs font-semibold text-neu-heading">
                       {domain.label}
                     </span>
-                    <span className="font-mono text-[11px] font-medium text-slate-600">
+                    <span className="font-mono text-[11px] font-semibold text-neu-heading">
                       {domain.coveragePercent}%
                     </span>
                   </div>
 
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div className="progress mt-2.5">
                     <div
-                      className={
-                        domain.missingEvidence > 0
-                          ? 'h-full rounded-full bg-amber-500'
-                          : 'h-full rounded-full bg-emerald-600'
-                      }
+                      className="progress__fill"
                       style={{ width: `${domain.coveragePercent}%` }}
                     />
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="text-slate-500">
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-neu-text">
                       {domain.approved}/{domain.total} approved
                     </span>
                     {domain.missingEvidence > 0 ? (
-                      <span className="font-medium text-amber-700">
+                      <span className="font-semibold text-amber-800">
                         {domain.missingEvidence} missing proof
                       </span>
                     ) : (
-                      <span className="font-medium text-emerald-700">
+                      <span className="font-semibold text-emerald-800">
                         No open gaps
                       </span>
                     )}
                   </div>
 
                   {domain.missingEvidence > 0 && (
-                    <p className="mt-1.5 truncate text-[11px] text-slate-500">
-                      Upload next: <span className="text-slate-700">{domain.suggestedEvidence}</span>
+                    <p className="mt-1.5 truncate text-[11px] text-neu-text">
+                      Upload next:{' '}
+                      <span className="font-medium text-neu-heading">
+                        {domain.suggestedEvidence}
+                      </span>
                     </p>
                   )}
                 </div>

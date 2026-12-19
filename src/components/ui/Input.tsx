@@ -11,13 +11,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       <input
         ref={ref}
         className={cn(
-          'flex h-9 w-full rounded-xl border bg-pine-950/80 px-3 py-1.5 text-sm text-sage-50',
-          'placeholder:text-moss-500 transition-colors duration-150',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-0',
-          'disabled:cursor-not-allowed disabled:bg-pine-900 disabled:text-moss-500',
-          hasError
-            ? 'border-amber-400 focus-visible:border-amber-400 focus-visible:ring-amber-400/25'
-            : 'border-sage-200/20 focus-visible:border-mint-400 focus-visible:ring-mint-400/20',
+          'neu-input flex h-10 w-full px-3.5 py-2 text-sm text-neu-heading placeholder:text-neu-text/60',
+          'disabled:cursor-not-allowed disabled:opacity-60',
+          hasError && 'ring-2 ring-rose-500/70',
           className,
         )}
         {...props}

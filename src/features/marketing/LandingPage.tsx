@@ -15,7 +15,6 @@ import { Link } from 'react-router-dom'
 import { AnimatedBackdrop } from '../../components/shared/AnimatedBackdrop'
 import { ProofDeskLogo } from '../../components/shared/ProofDeskLogo'
 import { Badge } from '../../components/ui/Badge'
-import { buttonVariants } from '../../components/ui/buttonVariants'
 import { cn } from '../../lib/utils'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -76,28 +75,28 @@ const PREVIEW_STEPS = [
 const FEATURES = [
   {
     icon: FileSpreadsheet,
-    num: '01',
+    tint: 'blue' as const,
     title: 'Spreadsheet Import & Export',
     description:
       'Upload .xlsx, .xls, or .csv files, map question columns visually, validate empty rows, and export back to Excel in original order.',
   },
   {
     icon: Sparkles,
-    num: '02',
+    tint: 'pink' as const,
     title: 'ProofGap Readiness Engine',
     description:
       'Computes live evidence coverage across 7 security audit domains and highlights the single document to upload next.',
   },
   {
     icon: BookOpenCheck,
-    num: '03',
+    tint: 'blue' as const,
     title: 'Reusable Answer Vault',
     description:
       'Answer once, reuse forever. Approved responses index inside your organization vault to pre-fill repeat buyer spreadsheets.',
   },
   {
     icon: Lock,
-    num: '04',
+    tint: 'pink' as const,
     title: 'Strict Tenant Isolation',
     description:
       'PostgreSQL Row Level Security isolates every table per organization. Policies stay in private storage with signed URLs.',
@@ -119,8 +118,8 @@ const COMPARISON_ROWS = [
 
 const FAQS = [
   {
-    q: 'Are Starter and Pro one-time payments?',
-    a: 'Yes. Starter is ₹999 one-time and Pro is ₹2,999 one-time. Pick the workspace capacity you need cleanly.',
+    q: 'How does the ₹99 starter subscription and autopay work?',
+    a: 'You pay ₹99 today for your first 30 days of access. After one month, Razorpay autopay renews at ₹999/month for Starter or ₹2,999/month for Pro. You can cancel anytime before your renewal date.',
   },
   {
     q: 'Does ProofDesk invent answers or fake compliance certifications?',
@@ -149,37 +148,42 @@ export function LandingPage() {
     PREVIEW_STEPS.find((step) => step.id === activePreviewId) ?? PREVIEW_STEPS[0]
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-pine-900 text-sage-50">
-      {/* Navigation */}
-      <header className="sticky top-0 z-30 border-b border-sage-200/12 bg-pine-900/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+    <div className="relative min-h-screen overflow-x-clip bg-neu-base text-neu-text">
+      <AnimatedBackdrop variant="landing" />
+
+      {/* Soft Neumorphic Header */}
+      <header className="sticky top-0 z-30 bg-neu-base/95 px-4 py-3.5 backdrop-blur-sm sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <Link to="/" className="transition-opacity hover:opacity-85">
             <ProofDeskLogo showBrandTag size="sm" />
           </Link>
 
-          <nav className="pd-mono hidden items-center gap-7 text-[11px] uppercase tracking-[0.12em] text-moss-400 md:flex">
-            <a href="#preview" className="transition-colors hover:text-sage-50">
+          <nav className="hidden items-center gap-6 text-xs font-semibold text-neu-text md:flex">
+            <a href="#preview" className="hover:text-neu-heading">
               Preview
             </a>
-            <a href="#features" className="transition-colors hover:text-sage-50">
+            <a href="#features" className="hover:text-neu-heading">
               Features
             </a>
-            <a href="#pricing" className="transition-colors hover:text-sage-50">
+            <a href="#pricing" className="hover:text-neu-heading">
               Pricing
             </a>
-            <a href="#faq" className="transition-colors hover:text-sage-50">
+            <a href="#faq" className="hover:text-neu-heading">
               FAQ
             </a>
           </nav>
 
-          <div className="hidden items-center gap-2.5 md:flex">
+          <div className="hidden items-center gap-3 md:flex">
             <Link
               to="/login"
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              className="button !min-h-10 !px-4 !text-xs inline-flex items-center justify-center"
             >
               Sign in
             </Link>
-            <Link to="/signup" className={buttonVariants({ size: 'sm' })}>
+            <Link
+              to="/signup"
+              className="button !min-h-10 !px-5 !text-xs inline-flex items-center justify-center text-neu-accent"
+            >
               Get Started
             </Link>
           </div>
@@ -187,7 +191,7 @@ export function LandingPage() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sage-200/20 bg-pine-800 text-sage-50 md:hidden"
+            className="button !min-h-10 !min-w-10 !p-0 inline-flex items-center justify-center md:hidden"
             aria-label="Toggle navigation"
             aria-expanded={mobileMenuOpen}
           >
@@ -201,8 +205,8 @@ export function LandingPage() {
 
         {/* Mobile menu */}
         {mobileMenuOpen && (
-          <div className="border-t border-sage-200/12 bg-pine-950 px-4 py-4 md:hidden">
-            <nav className="flex flex-col gap-3 text-sm font-medium text-sage-100">
+          <div className="card mx-auto mt-3 max-w-6xl !p-4 md:hidden">
+            <nav className="flex flex-col gap-3 text-sm font-semibold text-neu-heading">
               <a href="#preview" onClick={() => setMobileMenuOpen(false)}>
                 Preview
               </a>
@@ -215,23 +219,16 @@ export function LandingPage() {
               <a href="#faq" onClick={() => setMobileMenuOpen(false)}>
                 FAQ
               </a>
-              <div className="mt-2 flex flex-col gap-2 border-t border-sage-200/12 pt-3">
+              <div className="mt-2 flex flex-col gap-2.5 pt-2">
                 <Link
                   to="/login"
-                  className={buttonVariants({
-                    variant: 'secondary',
-                    size: 'sm',
-                    className: 'justify-center',
-                  })}
+                  className="button !min-h-11 inline-flex items-center justify-center text-xs"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/signup"
-                  className={buttonVariants({
-                    size: 'sm',
-                    className: 'justify-center',
-                  })}
+                  className="button !min-h-11 inline-flex items-center justify-center text-xs text-neu-accent"
                 >
                   Get Started
                 </Link>
@@ -241,84 +238,148 @@ export function LandingPage() {
         )}
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-sage-200/12">
-        <AnimatedBackdrop variant="landing" />
+      {/* Responsive Hero: 1 col mobile -> 12-col laptop/PC */}
+      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-16">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-6">
+            <Badge tone="info">Khronax · ProofDesk</Badge>
 
-        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-24">
-          <div className="lg:col-span-6">
-            <div className="pd-animate-enter inline-flex items-center gap-2 rounded-full border border-sage-200/20 bg-pine-800/80 px-3 py-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-mint-400" />
-              <span className="pd-mono text-[10.5px] uppercase tracking-[0.14em] text-sage-200">
-                Khronax · ProofDesk
-              </span>
-            </div>
-
-            <h1 className="pd-display pd-animate-enter mt-6 text-4xl leading-[1.06] font-semibold tracking-[-0.03em] text-sage-50 sm:text-5xl lg:text-[3.75rem]">
-              Security reviews,{' '}
-              <span className="text-sage-200">calmly verified.</span>
+            <h1 className="mt-5 !text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-neu-heading sm:!text-[3rem] lg:!text-[3.5rem]">
+              Security reviews, calmly verified.
             </h1>
 
-            <p className="pd-animate-enter-delay-1 mt-5 max-w-xl text-base leading-relaxed text-moss-400">
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-neu-text sm:text-base">
               Import buyer spreadsheets, surface missing evidence with the{' '}
-              <span className="font-medium text-sage-50">ProofGap Engine</span>,
-              reuse approved answers, and deliver clean Excel exports without guesswork.
+              <span className="font-semibold text-neu-heading">
+                ProofGap Engine
+              </span>
+              , reuse approved answers, and deliver clean Excel exports.
             </p>
 
-            <div className="pd-animate-enter-delay-2 mt-8 flex flex-wrap items-center gap-3">
-              <Link to="/signup" className={buttonVariants({ size: 'lg' })}>
-                <span>Get Started</span>
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link
+                to="/signup"
+                className="button button--primary inline-flex items-center gap-2 text-neu-accent"
+              >
+                <span>Start for ₹99</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
                 href="#preview"
-                className={buttonVariants({ variant: 'secondary', size: 'lg' })}
+                className="button inline-flex items-center justify-center text-sm"
               >
                 View Demo
               </a>
             </div>
 
-            <div className="pd-animate-enter-delay-2 mt-9 flex flex-wrap items-center gap-6 border-t border-sage-200/12 pt-5">
-              <div>
-                <p className="pd-mono text-[10px] uppercase tracking-[0.12em] text-moss-500">
-                  Starter
+            <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="inset !p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-neu-text">
+                  Month 1
                 </p>
-                <p className="pd-mono mt-0.5 text-sm font-semibold text-sage-50">
-                  ₹999 one-time
-                </p>
-              </div>
-              <div className="hidden h-7 w-px bg-sage-200/12 sm:block" />
-              <div>
-                <p className="pd-mono text-[10px] uppercase tracking-[0.12em] text-moss-500">
-                  Pro
-                </p>
-                <p className="pd-mono mt-0.5 text-sm font-semibold text-sage-50">
-                  ₹2,999 one-time
+                <p className="mt-0.5 text-sm font-semibold text-neu-heading">
+                  ₹99 intro
                 </p>
               </div>
-              <div className="hidden h-7 w-px bg-sage-200/12 sm:block" />
-              <div>
-                <p className="pd-mono text-[10px] uppercase tracking-[0.12em] text-moss-500">
+              <div className="inset !p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-neu-text">
+                  Autopay
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-neu-heading">
+                  ₹999 / ₹2,999 mo
+                </p>
+              </div>
+              <div className="inset !p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-neu-text">
                   Isolation
                 </p>
-                <p className="pd-mono mt-0.5 text-sm font-semibold text-mint-400">
+                <p className="mt-0.5 text-sm font-semibold text-neu-heading">
                   RLS Enforced
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Right Botanical Bento Preview Card */}
-          <div id="preview" className="lg:col-span-6 pd-animate-enter-delay-1">
-            <div className="overflow-hidden rounded-3xl border border-sage-200/20 bg-pine-950/90 shadow-2xl">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sage-200/12 bg-pine-800/80 px-5 py-3.5">
-                <span className="pd-mono text-[11px] uppercase tracking-[0.12em] text-sage-200">
+          {/* 16:9 Macro Desk Animated Visual + Interactive Dossier */}
+          <div id="preview" className="min-w-0 space-y-5 lg:col-span-6">
+            {/* 16:9 Macro Desk Illustrated Scene */}
+            <div className="card !p-3 sm:!p-4">
+              <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#0e2b1e] shadow-inner">
+                <svg
+                  viewBox="0 0 640 360"
+                  className="h-full w-full"
+                  role="img"
+                  aria-label="Illustrated dark green desk with cream security questionnaire, orange ink connectors, and approval stamp"
+                >
+                  {/* Dark green desk matte surface */}
+                  <rect width="640" height="360" fill="#0e2b1e" />
+                  <circle cx="520" cy="60" r="180" fill="#174430" opacity="0.45" />
+
+                  {/* Evidence document cards on right */}
+                  <rect x="440" y="65" width="145" height="92" rx="10" fill="#f3ede0" />
+                  <rect x="456" y="84" width="84" height="7" rx="3" fill="#3f3f46" opacity="0.7" />
+                  <rect x="456" y="100" width="108" height="5" rx="2.5" fill="#52525b" opacity="0.45" />
+                  <rect x="456" y="114" width="96" height="5" rx="2.5" fill="#52525b" opacity="0.45" />
+
+                  <rect x="440" y="185" width="145" height="92" rx="10" fill="#f3ede0" />
+                  <rect x="456" y="204" width="92" height="7" rx="3" fill="#3f3f46" opacity="0.7" />
+                  <rect x="456" y="220" width="102" height="5" rx="2.5" fill="#52525b" opacity="0.45" />
+
+                  {/* Cream security questionnaire sheet on left */}
+                  <rect x="52" y="42" width="286" height="276" rx="12" fill="#f8f3e8" />
+                  <rect x="74" y="72" width="140" height="9" rx="4" fill="#3f3f46" opacity="0.8" />
+                  <rect x="74" y="106" width="225" height="6" rx="3" fill="#52525b" opacity="0.35" />
+                  <rect x="74" y="128" width="190" height="6" rx="3" fill="#52525b" opacity="0.55" />
+                  <rect x="74" y="162" width="225" height="6" rx="3" fill="#52525b" opacity="0.35" />
+                  <rect x="74" y="184" width="205" height="6" rx="3" fill="#52525b" opacity="0.55" />
+                  <rect x="74" y="218" width="225" height="6" rx="3" fill="#52525b" opacity="0.35" />
+                  <rect x="74" y="240" width="175" height="6" rx="3" fill="#52525b" opacity="0.55" />
+
+                  {/* Thin orange ink lines connecting answers to evidence */}
+                  <path
+                    d="M270 131 C355 131, 365 110, 440 110"
+                    fill="none"
+                    stroke="#f97316"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    className="neu-ink-line"
+                  />
+                  <path
+                    d="M282 187 C360 187, 370 230, 440 230"
+                    fill="none"
+                    stroke="#f97316"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    className="neu-ink-line"
+                  />
+
+                  {/* Orange approval stamp pressing down */}
+                  <g className="neu-stamp-anim" style={{ transformOrigin: '266px 266px' }}>
+                    <circle cx="266" cy="266" r="28" fill="none" stroke="#ea580c" strokeWidth="3" />
+                    <circle cx="266" cy="266" r="21" fill="none" stroke="#ea580c" strokeWidth="1.5" strokeDasharray="4 3" />
+                    <path
+                      d="M256 266L263 273L277 258"
+                      fill="none"
+                      stroke="#ea580c"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            {/* Interactive Sample Preview */}
+            <div className="card !p-4 sm:!p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+                <span className="text-xs font-semibold uppercase tracking-wider text-neu-heading">
                   Workspace Preview
                 </span>
-                <Badge tone="success">Sample Data</Badge>
+                <Badge tone="info">Sample Data</Badge>
               </div>
 
-              <div className="grid grid-cols-2 border-b border-sage-200/12 bg-pine-900/60 p-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {PREVIEW_STEPS.map((step) => {
                   const active = activePreviewId === step.id
                   return (
@@ -327,10 +388,9 @@ export function LandingPage() {
                       type="button"
                       onClick={() => setActivePreviewId(step.id)}
                       className={cn(
-                        'pd-mono cursor-pointer rounded-xl px-2.5 py-2 text-center text-[10.5px] font-medium uppercase tracking-[0.08em] transition-all',
-                        active
-                          ? 'bg-sage-200 text-pine-900 font-semibold'
-                          : 'text-moss-400 hover:bg-pine-800 hover:text-sage-50',
+                        'button !min-h-10 !min-w-0 !px-2 !text-[11px]',
+                        active &&
+                          '!shadow-[inset_-4px_-4px_10px_#ffffff,inset_4px_4px_10px_#d0d0d0] text-neu-accent',
                       )}
                     >
                       {step.code} {step.label}
@@ -339,32 +399,27 @@ export function LandingPage() {
                 })}
               </div>
 
-              <div className="p-5 sm:p-6">
-                <h2 className="pd-display text-lg font-semibold text-sage-50">
+              <div className="inset mt-4 !p-4">
+                <h2 className="text-sm font-semibold text-neu-heading">
                   {activeStep.heading}
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-moss-400">
+                <p className="mt-1 text-xs leading-relaxed text-neu-text">
                   {activeStep.summary}
                 </p>
 
-                <div className="mt-5 space-y-2.5">
+                <div className="mt-4 space-y-2.5">
                   {activeStep.rows.map((row) => (
                     <div
                       key={row.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sage-200/12 bg-pine-900/90 px-4 py-3 text-xs"
+                      className="flex flex-col gap-2 rounded-xl bg-neu-base p-3 text-xs shadow-[-3px_-3px_8px_#ffffff,3px_3px_8px_#d0d0d0] sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="pd-mono text-[10px] text-moss-500">
-                          {row.id}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="font-medium text-sage-50">
-                            {row.topic}
-                          </p>
-                          <p className="truncate text-[11px] text-moss-400">
-                            {row.note}
-                          </p>
-                        </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-neu-heading">
+                          {row.topic}
+                        </p>
+                        <p className="truncate text-[11px] text-neu-text">
+                          {row.note}
+                        </p>
                       </div>
                       <Badge tone={row.tone}>{row.status}</Badge>
                     </div>
@@ -376,33 +431,27 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Capabilities Bento Grid */}
-      <section id="features" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div className="max-w-2xl">
-          <p className="pd-mono text-[11px] uppercase tracking-[0.16em] text-mint-400">
+      {/* Capabilities Grid: 1 col mobile -> 2 cols laptop/PC */}
+      <section id="features" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
+        <div className="mb-8 max-w-2xl">
+          <p className="text-xs font-semibold uppercase tracking-wider text-neu-accent">
             Capabilities
           </p>
-          <h2 className="pd-display mt-2 text-3xl font-semibold tracking-tight text-sage-50 sm:text-4xl">
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neu-heading sm:text-3xl">
             Quietly engineered for high-trust security reviews.
           </h2>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">
-          {FEATURES.map(({ icon: Icon, num, title, description }) => (
-            <div
-              key={num}
-              className="group rounded-2xl border border-sage-200/15 bg-pine-800/65 p-6 transition-all duration-150 hover:border-sage-200/35 hover:bg-pine-800"
-            >
-              <div className="flex items-center justify-between">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sage-200 text-pine-900">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <span className="pd-mono text-xs text-moss-500">{num}</span>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {FEATURES.map(({ icon: Icon, tint, title, description }) => (
+            <div key={title} className="card">
+              <div className={cn('chip', tint === 'pink' && 'chip--pink')}>
+                <Icon className="h-5 w-5" />
               </div>
-              <h3 className="pd-display mt-5 text-base font-semibold text-sage-50">
+              <h3 className="mt-5 text-base font-semibold text-neu-heading">
                 {title}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-moss-400">
+              <p className="mt-2 text-sm leading-relaxed text-neu-text">
                 {description}
               </p>
             </div>
@@ -410,219 +459,196 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing Section (High-contrast Pine + Sage pairing) */}
-      <section
-        id="pricing"
-        className="border-t border-b border-sage-200/12 bg-pine-950/70 py-20"
-      >
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <div className="text-center">
-            <p className="pd-mono text-[11px] uppercase tracking-[0.16em] text-mint-400">
-              Pricing
-            </p>
-            <h2 className="pd-display mt-2 text-3xl font-semibold tracking-tight text-sage-50 sm:text-4xl">
-              Clear, one-time pricing.
-            </h2>
-            <p className="mx-auto mt-2.5 max-w-xl text-sm text-moss-400">
-              Choose the capacity your team needs and get started inside Settings.
-            </p>
-          </div>
+      {/* Pricing Section */}
+      <section id="pricing" className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:py-16">
+        <div className="mb-10 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-neu-accent">
+            Subscription Pricing
+          </p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neu-heading sm:text-3xl">
+            Start for ₹99. Autopay after 30 days.
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-neu-text">
+            Try ProofDesk for ₹99 during month 1 via Razorpay Autopay. Cancel anytime before renewal.
+          </p>
+        </div>
 
-          <div className="mt-12 grid gap-6 md:grid-cols-2">
-            {/* Starter (Deep Pine Card) */}
-            <div className="flex flex-col justify-between rounded-3xl border border-sage-200/15 bg-pine-800/80 p-7 sm:p-8">
-              <div>
-                <p className="pd-mono text-[11px] uppercase tracking-[0.14em] text-moss-400">
-                  Tier 01
-                </p>
-                <h3 className="pd-display mt-1 text-2xl font-semibold text-sage-50">
-                  Starter
-                </h3>
-                <p className="mt-1 text-xs text-moss-400">
-                  For small B2B teams responding to customer vendor reviews.
-                </p>
-
-                <div className="mt-6 flex items-baseline gap-2.5">
-                  <span className="pd-mono text-4xl font-semibold tracking-tight text-sage-50">
-                    ₹999
-                  </span>
-                  <span className="pd-mono text-[11px] uppercase tracking-[0.12em] text-moss-400">
-                    one-time
-                  </span>
-                </div>
-
-                <ul className="mt-7 space-y-3 border-t border-sage-200/12 pt-6 text-xs text-sage-100">
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />
-                    <span>Up to 5 workspace members</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />
-                    <span>Up to 25 security questionnaires</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />
-                    <span>ProofGap Engine &amp; Trust Snapshot export</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-400" />
-                    <span>Reusable Answer Vault &amp; Excel exports</span>
-                  </li>
-                </ul>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {/* Starter */}
+          <div className="card flex flex-col justify-between">
+            <div>
+              <Badge tone="neutral">Starter</Badge>
+              <div className="mt-4 flex items-baseline gap-2">
+                <span className="text-4xl font-semibold text-neu-heading">
+                  ₹99
+                </span>
+                <span className="text-xs font-semibold text-neu-text">
+                  first month
+                </span>
               </div>
+              <p className="mt-1 text-xs text-neu-text">
+                Then <strong className="text-neu-heading">₹999/month</strong> autopay after 30 days
+              </p>
 
-              <Link
-                to="/signup"
-                className={buttonVariants({
-                  variant: 'secondary',
-                  size: 'lg',
-                  className: 'mt-8 w-full justify-center',
-                })}
-              >
-                Get Started with Starter
-              </Link>
+              <ul className="mt-6 space-y-2.5 text-xs text-neu-text">
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>Up to 5 workspace members</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>Up to 25 security questionnaires</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>ProofGap Engine &amp; Trust Snapshot export</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>Reusable Answer Vault &amp; Excel exports</span>
+                </li>
+              </ul>
             </div>
 
-            {/* Pro (Inverted Soft Sage Signature Card!) */}
-            <div className="flex flex-col justify-between rounded-3xl border border-sage-200 bg-sage-200 p-7 text-pine-900 shadow-xl sm:p-8">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="pd-mono text-[11px] font-medium uppercase tracking-[0.14em] text-pine-700">
-                    Tier 02
-                  </p>
-                  <span className="pd-mono rounded-full bg-pine-900 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-sage-200">
-                    Recommended
-                  </span>
-                </div>
-                <h3 className="pd-display mt-1 text-2xl font-semibold text-pine-950">
-                  Pro
-                </h3>
-                <p className="mt-1 text-xs text-pine-700">
-                  For growing SaaS teams running frequent enterprise diligence.
-                </p>
-
-                <div className="mt-6 flex items-baseline gap-2.5">
-                  <span className="pd-mono text-4xl font-semibold tracking-tight text-pine-950">
-                    ₹2,999
-                  </span>
-                  <span className="pd-mono text-[11px] font-medium uppercase tracking-[0.12em] text-pine-700">
-                    one-time
-                  </span>
-                </div>
-
-                <ul className="mt-7 space-y-3 border-t border-pine-900/15 pt-6 text-xs text-pine-900">
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine-900" />
-                    <span>Unlimited workspace members</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine-900" />
-                    <span>Unlimited security questionnaires &amp; imports</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine-900" />
-                    <span>Full ProofGap &amp; Trust Snapshot Markdown exports</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine-900" />
-                    <span>Priority email support</span>
-                  </li>
-                </ul>
-              </div>
-
-              <Link
-                to="/signup"
-                className="mt-8 inline-flex h-11 w-full items-center justify-center rounded-xl bg-pine-900 text-sm font-semibold text-sage-50 transition-colors hover:bg-pine-800"
-              >
-                Get Started with Pro
-              </Link>
-            </div>
+            <Link
+              to="/signup"
+              className="button mt-8 inline-flex w-full items-center justify-center text-sm"
+            >
+              Start Starter · ₹99
+            </Link>
           </div>
 
-          {/* Comparison Table */}
-          <div className="mt-10 overflow-x-auto rounded-2xl border border-sage-200/15 bg-pine-900">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="pd-mono border-b border-sage-200/12 bg-pine-800/80 text-[10px] uppercase tracking-[0.1em] text-sage-200">
-                  <th className="px-5 py-3.5 font-semibold">Capability</th>
-                  <th className="px-5 py-3.5 text-center font-semibold">
-                    Starter (₹999)
-                  </th>
-                  <th className="px-5 py-3.5 text-center font-semibold">
-                    Pro (₹2,999)
-                  </th>
+          {/* Pro */}
+          <div className="card flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <Badge tone="info">Pro</Badge>
+                <Badge tone="warning">Recommended</Badge>
+              </div>
+              <div className="mt-4 flex items-baseline gap-2">
+                <span className="text-4xl font-semibold text-neu-heading">
+                  ₹99
+                </span>
+                <span className="text-xs font-semibold text-neu-text">
+                  first month
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-neu-text">
+                Then <strong className="text-neu-heading">₹2,999/month</strong> autopay after 30 days
+              </p>
+
+              <ul className="mt-6 space-y-2.5 text-xs text-neu-text">
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>Unlimited workspace members</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>Unlimited security questionnaires &amp; imports</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>Full ProofGap &amp; Trust Snapshot Markdown exports</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                  <span>Priority email support</span>
+                </li>
+              </ul>
+            </div>
+
+            <Link
+              to="/signup"
+              className="button button--primary mt-8 inline-flex w-full items-center justify-center text-neu-accent"
+            >
+              Start Pro · ₹99
+            </Link>
+          </div>
+        </div>
+
+        {/* Comparison Table */}
+        <div className="card mt-8 overflow-x-auto !p-4 sm:!p-6">
+          <table className="w-full min-w-[420px] text-left text-xs">
+            <thead>
+              <tr className="border-b border-neu-dark/40 text-neu-heading">
+                <th className="py-3 pr-4 font-semibold">Capability</th>
+                <th className="px-3 py-3 text-center font-semibold">
+                  Starter (₹99 → ₹999/mo)
+                </th>
+                <th className="px-3 py-3 text-center font-semibold">
+                  Pro (₹99 → ₹2,999/mo)
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neu-dark/25">
+              {COMPARISON_ROWS.map((row) => (
+                <tr key={row.feature}>
+                  <td className="py-3 pr-4 text-neu-text">{row.feature}</td>
+                  <td className="px-3 py-3 text-center">
+                    {typeof row.starter === 'boolean' ? (
+                      row.starter ? (
+                        <Check className="mx-auto h-4 w-4 text-neu-accent" />
+                      ) : (
+                        <Minus className="mx-auto h-4 w-4 text-neu-text/40" />
+                      )
+                    ) : (
+                      <span className="font-semibold text-neu-heading">
+                        {row.starter}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    {typeof row.pro === 'boolean' ? (
+                      row.pro ? (
+                        <Check className="mx-auto h-4 w-4 text-neu-accent" />
+                      ) : (
+                        <Minus className="mx-auto h-4 w-4 text-neu-text/40" />
+                      )
+                    ) : (
+                      <span className="font-semibold text-neu-heading">
+                        {row.pro}
+                      </span>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-sage-200/10">
-                {COMPARISON_ROWS.map((row) => (
-                  <tr key={row.feature} className="hover:bg-pine-800/40">
-                    <td className="px-5 py-3 text-sage-100">{row.feature}</td>
-                    <td className="px-5 py-3 text-center">
-                      {typeof row.starter === 'boolean' ? (
-                        row.starter ? (
-                          <Check className="mx-auto h-4 w-4 text-mint-400" />
-                        ) : (
-                          <Minus className="mx-auto h-4 w-4 text-moss-500/50" />
-                        )
-                      ) : (
-                        <span className="pd-mono font-medium text-sage-200">
-                          {row.starter}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-center">
-                      {typeof row.pro === 'boolean' ? (
-                        row.pro ? (
-                          <Check className="mx-auto h-4 w-4 text-mint-400" />
-                        ) : (
-                          <Minus className="mx-auto h-4 w-4 text-moss-500/50" />
-                        )
-                      ) : (
-                        <span className="pd-mono font-semibold text-sage-50">
-                          {row.pro}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
-        <div className="mb-10 text-center">
-          <p className="pd-mono text-[11px] uppercase tracking-[0.16em] text-mint-400">
+      <section id="faq" className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:py-16">
+        <div className="mb-8 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-neu-accent">
             FAQ
           </p>
-          <h2 className="pd-display mt-2 text-3xl font-semibold text-sage-50">
+          <h2 className="mt-1 text-2xl font-semibold text-neu-heading sm:text-3xl">
             Frequently asked questions
           </h2>
         </div>
 
-        <div className="divide-y divide-sage-200/12 overflow-hidden rounded-2xl border border-sage-200/15 bg-pine-800/60">
+        <div className="space-y-4">
           {FAQS.map((item, idx) => {
             const isOpen = openFaqIndex === idx
             return (
-              <div key={item.q}>
+              <div key={item.q} className="card !p-4 sm:!p-5">
                 <button
                   type="button"
                   onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left text-sm font-medium text-sage-50 hover:bg-pine-800"
+                  className="flex w-full cursor-pointer items-center justify-between gap-4 text-left text-sm font-semibold text-neu-heading"
                 >
                   <span>{item.q}</span>
                   <ChevronDown
                     className={cn(
-                      'h-4 w-4 shrink-0 text-moss-400 transition-transform duration-150',
-                      isOpen && 'rotate-180 text-mint-400',
+                      'h-4 w-4 shrink-0 text-neu-text transition-transform duration-150',
+                      isOpen && 'rotate-180 text-neu-accent',
                     )}
                   />
                 </button>
                 {isOpen && (
-                  <p className="px-5 pb-4 text-xs leading-relaxed text-moss-400">
+                  <p className="mt-3 text-xs leading-relaxed text-neu-text">
                     {item.a}
                   </p>
                 )}
@@ -633,31 +659,29 @@ export function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-sage-200/12 bg-pine-950">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-xs text-moss-400 sm:px-6">
+      <footer className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="card flex flex-wrap items-center justify-between gap-4 !p-5 text-xs text-neu-text">
           <div className="flex items-center gap-3">
             <ProofDeskLogo showBrandTag={false} size="sm" />
-            <span className="pd-mono text-[10px] uppercase tracking-[0.12em]">
-              © {CURRENT_YEAR} Khronax
-            </span>
+            <span>© {CURRENT_YEAR} Khronax</span>
           </div>
-          <div className="pd-mono flex flex-wrap items-center gap-5 text-[11px] uppercase tracking-[0.08em]">
-            <Link to="/terms" className="hover:text-sage-50">
+          <div className="flex flex-wrap items-center gap-4 font-semibold">
+            <Link to="/terms" className="hover:text-neu-heading">
               Terms
             </Link>
-            <Link to="/privacy" className="hover:text-sage-50">
+            <Link to="/privacy" className="hover:text-neu-heading">
               Privacy
             </Link>
-            <Link to="/refunds" className="hover:text-sage-50">
+            <Link to="/refunds" className="hover:text-neu-heading">
               Refunds
             </Link>
             <a
               href="mailto:billing@khronax.online"
-              className="hover:text-sage-50"
+              className="hover:text-neu-heading"
             >
               billing@khronax.online
             </a>
-            <Link to="/login" className="hover:text-sage-50">
+            <Link to="/login" className="hover:text-neu-heading">
               Sign in
             </Link>
           </div>
