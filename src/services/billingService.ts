@@ -1,3 +1,4 @@
+import { requireSupabaseClient } from '../lib/supabase'
 import type {
   RazorpayPaymentSuccessResponse,
   RazorpaySubscriptionSuccessResponse,
@@ -6,11 +7,12 @@ import type {
 const RAZORPAY_CHECKOUT_SCRIPT_URL =
   'https://checkout.razorpay.com/v1/checkout.js'
 
-export type BillingPlanId = 'starter' | 'pro'
+export type BillingPlanId = 'free' | 'starter' | 'pro' | 'business'
+export type PaidBillingPlanId = 'pro' | 'business'
 
 export interface CreateSubscriptionRequest {
-  plan_id: BillingPlanId
-  organization_id?: string
+  plan_id: PaidBillingPlanId
+  organization_id: string
   organization_name?: string
   customer_email?: string
 }
@@ -29,6 +31,43 @@ export interface VerifySubscriptionResponse {
   verified: boolean
   payment_id: string
   subscription_id: string
+  plan_id?: BillingPlanId
+  status?: string
+}
+
+export interface BillingInvoiceRecord {
+  id: string
+  razorpay_subscription_id: string | null
+  razorpay_payment_id: string | null
+  razorpay_invoice_id: string | null
+  plan_id: BillingPlanId
+  amount_paise: number
+  currency: string
+  status: 'paid' | 'failed' | 'issued' | 'refunded'
+  description: string | null
+  invoice_url: string | null
+  paid_at: string | null
+  created_at: string
+}
+
+export interface OrganizationBillingStatus {
+  effectivePlan: BillingPlanId
+  subscription: {
+    plan_id: BillingPlanId
+    status: string
+    razorpay_subscription_id: string
+    intro_amount_paise: number
+    recurring_amount_paise: number
+    currency: string
+    current_period_start: string | null
+    current_period_end: string | null
+    cancel_at_cycle_end?: boolean
+    updated_at: string
+  } | null
+  aiUsedThisMonth: number
+  aiMonthlyLimit: number | null
+  periodMonth: string
+  invoices: BillingInvoiceRecord[]
 }
 
 export interface CreateOrderRequest {
@@ -58,6 +97,17 @@ export function getRazorpayKeyId(): string | null {
   return keyId && keyId.length > 0 ? keyId : null
 }
 
+async function getAccessToken(): Promise<string> {
+  const supabase = requireSupabaseClient()
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  if (!session?.access_token) {
+    throw new Error('Sign in required to manage workspace billing.')
+  }
+  return session.access_token
+}
+
 async function readErrorMessage(
   response: Response,
   fallbackMessage: string,
@@ -73,13 +123,41 @@ async function readErrorMessage(
   return fallbackMessage
 }
 
+export async function getBillingStatus(
+  organizationId: string,
+): Promise<OrganizationBillingStatus> {
+  const token = await getAccessToken()
+  const response = await fetch(
+    `/api/billing/status?organization_id=${encodeURIComponent(organizationId)}`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        `Unable to load billing status (${response.status}).`,
+      ),
+    )
+  }
+
+  return (await response.json()) as OrganizationBillingStatus
+}
+
 export async function createRazorpaySubscription(
   input: CreateSubscriptionRequest,
 ): Promise<CreateSubscriptionResponse> {
+  const token = await getAccessToken()
   const response = await fetch('/api/create-subscription', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(input),
   })
@@ -97,12 +175,14 @@ export async function createRazorpaySubscription(
 }
 
 export async function verifyRazorpaySubscription(
-  payload: RazorpaySubscriptionSuccessResponse,
+  payload: RazorpaySubscriptionSuccessResponse & { organization_id: string },
 ): Promise<VerifySubscriptionResponse> {
+  const token = await getAccessToken()
   const response = await fetch('/api/verify-subscription', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
   })
@@ -124,13 +204,95 @@ export async function verifyRazorpaySubscription(
   return data
 }
 
+export async function cancelRazorpaySubscription(
+  organizationId: string,
+  cancelAtCycleEnd = true,
+): Promise<{ cancelled: boolean; cancel_at_cycle_end: boolean; status: string }> {
+  const token = await getAccessToken()
+  const response = await fetch('/api/subscription/cancel', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      organization_id: organizationId,
+      cancel_at_cycle_end: cancelAtCycleEnd,
+    }),
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, 'Unable to cancel subscription.'),
+    )
+  }
+
+  return (await response.json()) as {
+    cancelled: boolean
+    cancel_at_cycle_end: boolean
+    status: string
+  }
+}
+
+export async function pauseOrResumeSubscription(
+  organizationId: string,
+  action: 'pause' | 'resume',
+): Promise<{ status: string }> {
+  const token = await getAccessToken()
+  const response = await fetch(`/api/subscription/${action}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ organization_id: organizationId }),
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, `Unable to ${action} subscription.`),
+    )
+  }
+
+  return (await response.json()) as { status: string }
+}
+
+export async function changeSubscriptionPlan(
+  organizationId: string,
+  planId: BillingPlanId,
+): Promise<{ requires_checkout?: boolean; plan_id: BillingPlanId; status?: string }> {
+  const token = await getAccessToken()
+  const response = await fetch('/api/subscription/change-plan', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ organization_id: organizationId, plan_id: planId }),
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, 'Unable to change subscription plan.'),
+    )
+  }
+
+  return (await response.json()) as {
+    requires_checkout?: boolean
+    plan_id: BillingPlanId
+    status?: string
+  }
+}
+
 export async function createRazorpayOrder(
   input: CreateOrderRequest,
 ): Promise<CreateOrderResponse> {
+  const token = await getAccessToken()
   const response = await fetch('/api/create-order', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
       amount: input.amount,
@@ -154,10 +316,12 @@ export async function createRazorpayOrder(
 export async function verifyRazorpayPayment(
   payload: RazorpayPaymentSuccessResponse,
 ): Promise<VerifyPaymentResponse> {
+  const token = await getAccessToken()
   const response = await fetch('/api/verify-payment', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
   })
@@ -180,7 +344,13 @@ export async function verifyRazorpayPayment(
 }
 
 export function ensureRazorpayScriptLoaded(): Promise<void> {
-  if (typeof window !== 'undefined' && typeof window.Razorpay === 'function') {
+  if (typeof window === 'undefined') {
+    return Promise.reject(
+      new Error('Razorpay checkout can only load in a browser.'),
+    )
+  }
+
+  if (typeof window.Razorpay === 'function') {
     return Promise.resolve()
   }
 
@@ -188,12 +358,11 @@ export function ensureRazorpayScriptLoaded(): Promise<void> {
     const existing = document.querySelector<HTMLScriptElement>(
       `script[src="${RAZORPAY_CHECKOUT_SCRIPT_URL}"]`,
     )
-
     if (existing) {
       existing.addEventListener('load', () => resolve(), { once: true })
       existing.addEventListener(
         'error',
-        () => reject(new Error('Failed to load checkout script.')),
+        () => reject(new Error('Failed to load Razorpay Checkout script.')),
         { once: true },
       )
       return
@@ -203,7 +372,8 @@ export function ensureRazorpayScriptLoaded(): Promise<void> {
     script.src = RAZORPAY_CHECKOUT_SCRIPT_URL
     script.async = true
     script.onload = () => resolve()
-    script.onerror = () => reject(new Error('Failed to load checkout script.'))
+    script.onerror = () =>
+      reject(new Error('Failed to load Razorpay Checkout script.'))
     document.head.appendChild(script)
   })
 }

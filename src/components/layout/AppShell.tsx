@@ -18,6 +18,10 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useOrganization } from '../../hooks/useOrganization'
 import { cn } from '../../lib/utils'
+import {
+  getBillingStatus,
+  type BillingPlanId,
+} from '../../services/billingService'
 import { AnimatedBackdrop } from '../shared/AnimatedBackdrop'
 import { BrandLogo } from '../shared/BrandLogo'
 import { ThemeToggle } from '../shared/ThemeToggle'
@@ -98,6 +102,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [planBadge, setPlanBadge] = useState<{
+    plan: BillingPlanId
+    status: string
+  } | null>(null)
   const [dismissedIds, setDismissedIds] = useState<string[]>(
     loadDismissedNotificationIds,
   )
@@ -106,6 +114,33 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return false
     return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true'
   })
+
+  useEffect(() => {
+    const orgId = activeOrganization?.id
+    if (!orgId) {
+      return
+    }
+    let cancelled = false
+    getBillingStatus(orgId)
+      .then((res) => {
+        if (!cancelled) {
+          const normalized =
+            res.effectivePlan === 'starter' ? 'pro' : res.effectivePlan
+          setPlanBadge({
+            plan: normalized,
+            status: res.subscription?.status ?? 'active',
+          })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPlanBadge({ plan: 'free', status: 'active' })
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeOrganization?.id])
 
   useEffect(() => {
     if (!notificationsOpen) return
@@ -403,6 +438,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div ref={notificationsRef} className="relative flex items-center gap-2">
+            {planBadge && (
+              <Link
+                to="/settings"
+                title="View subscription plan & AI usage"
+                className="hidden sm:inline-flex"
+              >
+                <Badge
+                  tone={
+                    planBadge.plan === 'business'
+                      ? 'success'
+                      : planBadge.plan === 'pro'
+                        ? 'info'
+                        : 'neutral'
+                  }
+                >
+                  {planBadge.plan.toUpperCase()} PLAN
+                </Badge>
+              </Link>
+            )}
             <ThemeToggle />
             <button
               type="button"

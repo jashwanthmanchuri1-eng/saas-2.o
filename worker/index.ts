@@ -42,19 +42,40 @@ interface AiDraftResultPayload {
 
 interface RazorpayWebhookPayload {
   event?: string
+  created_at?: number
   payload?: {
     subscription?: {
       entity?: {
         id?: string
+        plan_id?: string
         status?: string
         current_start?: number
         current_end?: number
+        ended_at?: number
         notes?: Record<string, string>
       }
     }
     payment?: {
       entity?: {
         id?: string
+        amount?: number
+        currency?: string
+        status?: string
+        description?: string
+        created_at?: number
+      }
+    }
+    invoice?: {
+      entity?: {
+        id?: string
+        subscription_id?: string
+        payment_id?: string
+        amount_paid?: number
+        amount?: number
+        currency?: string
+        status?: string
+        short_url?: string
+        paid_at?: number
       }
     }
   }
@@ -80,9 +101,16 @@ interface CreateSubscriptionBody {
 }
 
 interface VerifySubscriptionBody {
+  organization_id?: unknown
   razorpay_payment_id?: unknown
   razorpay_subscription_id?: unknown
   razorpay_signature?: unknown
+}
+
+interface SubscriptionActionBody {
+  organization_id?: unknown
+  plan_id?: unknown
+  cancel_at_cycle_end?: unknown
 }
 
 interface RazorpayOrderResponse {
@@ -123,25 +151,37 @@ interface RazorpayErrorResponse {
   }
 }
 
+type PaidPlanId = 'starter' | 'pro' | 'business'
+type PlanId = 'free' | PaidPlanId
+
 interface SubscriptionPlanConfig {
-  id: 'starter' | 'pro'
+  id: PaidPlanId
   name: string
   description: string
   introAmountPaise: number
   recurringAmountPaise: number
+  aiMonthlyLimit: number | null
   currency: 'INR'
   period: 'monthly'
   interval: 1
 }
 
-const SUBSCRIPTION_PLANS: Record<SubscriptionPlanConfig['id'], SubscriptionPlanConfig> = {
+const AI_MONTHLY_LIMITS: Record<PlanId, number | null> = {
+  free: 15,
+  starter: 250,
+  pro: 250,
+  business: null,
+}
+
+const SUBSCRIPTION_PLANS: Record<PaidPlanId, SubscriptionPlanConfig> = {
   starter: {
     id: 'starter',
-    name: 'ProofDesk Starter',
+    name: 'ProofDesk Pro',
     description:
-      'ProofDesk Starter monthly autopay (₹99 first month, then ₹999/month).',
+      'ProofDesk Pro monthly autopay (₹99 first month, then ₹999/month).',
     introAmountPaise: 9900,
     recurringAmountPaise: 99900,
+    aiMonthlyLimit: 250,
     currency: 'INR',
     period: 'monthly',
     interval: 1,
@@ -150,13 +190,137 @@ const SUBSCRIPTION_PLANS: Record<SubscriptionPlanConfig['id'], SubscriptionPlanC
     id: 'pro',
     name: 'ProofDesk Pro',
     description:
-      'ProofDesk Pro monthly autopay (₹99 first month, then ₹2,999/month).',
+      'ProofDesk Pro monthly autopay (₹99 first month, then ₹999/month).',
     introAmountPaise: 9900,
-    recurringAmountPaise: 299900,
+    recurringAmountPaise: 99900,
+    aiMonthlyLimit: 250,
     currency: 'INR',
     period: 'monthly',
     interval: 1,
   },
+  business: {
+    id: 'business',
+    name: 'ProofDesk Business',
+    description:
+      'ProofDesk Business monthly autopay (₹99 first month, then ₹2,999/month).',
+    introAmountPaise: 9900,
+    recurringAmountPaise: 299900,
+    aiMonthlyLimit: null,
+    currency: 'INR',
+    period: 'monthly',
+    interval: 1,
+  },
+}
+
+const ENTITLED_SUBSCRIPTION_STATUSES = new Set(['active', 'authenticated'])
+
+function normalizePlanId(raw: unknown): PlanId {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  if (value === 'business') return 'business'
+  if (value === 'pro') return 'pro'
+  if (value === 'starter') return 'starter'
+  return 'free'
+}
+
+function getSupabaseServerConfig(
+  env: WorkerEnv,
+): { supabaseUrl: string; serviceKey: string } | null {
+  const supabaseUrl = env.SUPABASE_URL?.trim().replace(/\/+$/, '')
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  if (!supabaseUrl || !serviceKey) return null
+  return { supabaseUrl, serviceKey }
+}
+
+async function authenticateUser(
+  request: Request,
+  env: WorkerEnv,
+): Promise<{ userId: string; email?: string } | { error: string; status: number }> {
+  const cfg = getSupabaseServerConfig(env)
+  if (!cfg) {
+    return {
+      error: 'Supabase server credentials are not configured on this Worker.',
+      status: 500,
+    }
+  }
+
+  const authHeader = request.headers.get('Authorization')?.trim() ?? ''
+  const token = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : ''
+  if (!token) {
+    return { error: 'Authentication token is required.', status: 401 }
+  }
+
+  const userRes = await fetch(`${cfg.supabaseUrl}/auth/v1/user`, {
+    headers: {
+      apikey: cfg.serviceKey,
+      Authorization: `Bearer ${token}`,
+    },
+  })
+  if (!userRes.ok) {
+    return { error: 'Invalid or expired user session.', status: 401 }
+  }
+
+  const authUser = (await userRes.json()) as { id?: string; email?: string }
+  if (!authUser?.id) {
+    return { error: 'Unable to verify authenticated user.', status: 401 }
+  }
+
+  return { userId: authUser.id, email: authUser.email }
+}
+
+async function authenticateOrganizationMember(
+  request: Request,
+  env: WorkerEnv,
+  organizationId: string,
+  requireOwner = false,
+): Promise<
+  { userId: string; email?: string; role: string } | { error: string; status: number }
+> {
+  const cfg = getSupabaseServerConfig(env)
+  if (!cfg) {
+    return {
+      error: 'Supabase server credentials are not configured on this Worker.',
+      status: 500,
+    }
+  }
+
+  const userResult = await authenticateUser(request, env)
+  if ('error' in userResult) {
+    return userResult
+  }
+
+  if (!organizationId) {
+    return { error: 'organization_id is required.', status: 400 }
+  }
+
+  const memberRes = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/organization_members?select=role&organization_id=eq.${encodeURIComponent(organizationId)}&user_id=eq.${encodeURIComponent(userResult.userId)}&limit=1`,
+    {
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+      },
+    },
+  )
+  if (!memberRes.ok) {
+    return { error: 'Unable to verify organization membership.', status: 500 }
+  }
+
+  const memberships = (await memberRes.json()) as Array<{ role: string }>
+  if (!memberships || memberships.length === 0) {
+    return { error: 'You do not have access to this organization.', status: 403 }
+  }
+
+  const role = memberships[0].role
+  if (requireOwner && role !== 'owner') {
+    return {
+      error: 'Only organization owners can manage billing and subscriptions.',
+      status: 403,
+    }
+  }
+
+  return { userId: userResult.userId, email: userResult.email, role }
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -290,12 +454,28 @@ async function handleCreateSubscription(
     return jsonResponse({ error: 'Invalid JSON request body.' }, 400)
   }
 
+  const organizationId =
+    typeof body.organization_id === 'string' ? body.organization_id.trim() : ''
+  const authCheck = await authenticateOrganizationMember(
+    request,
+    env,
+    organizationId,
+    true,
+  )
+  if ('error' in authCheck) {
+    return jsonResponse({ error: authCheck.error }, authCheck.status)
+  }
+
   const planIdKey =
     typeof body.plan_id === 'string' ? body.plan_id.trim().toLowerCase() : ''
 
-  if (planIdKey !== 'starter' && planIdKey !== 'pro') {
+  if (
+    planIdKey !== 'starter' &&
+    planIdKey !== 'pro' &&
+    planIdKey !== 'business'
+  ) {
     return jsonResponse(
-      { error: 'Please select a valid subscription plan (starter or pro).' },
+      { error: 'Please select a valid paid plan (pro or business).' },
       400,
     )
   }
@@ -310,15 +490,19 @@ async function handleCreateSubscription(
   const notes: Record<string, string> = {
     plan_id: plan.id,
     intro_amount_paise: String(plan.introAmountPaise),
+    organization_id: organizationId.slice(0, 128),
+    user_id: authCheck.userId.slice(0, 128),
   }
 
-  if (typeof body.organization_id === 'string' && body.organization_id.trim()) {
-    notes.organization_id = body.organization_id.trim().slice(0, 128)
-  }
   if (typeof body.organization_name === 'string' && body.organization_name.trim()) {
     notes.organization_name = body.organization_name.trim().slice(0, 128)
   }
-  if (typeof body.customer_email === 'string' && body.customer_email.trim()) {
+  if (authCheck.email) {
+    notes.customer_email = authCheck.email.slice(0, 128)
+  } else if (
+    typeof body.customer_email === 'string' &&
+    body.customer_email.trim()
+  ) {
     notes.customer_email = body.customer_email.trim().slice(0, 128)
   }
 
@@ -400,9 +584,10 @@ async function handleVerifySubscription(
   env: WorkerEnv,
 ): Promise<Response> {
   const keySecret = env.RAZORPAY_KEY_SECRET?.trim()
-  if (!keySecret) {
+  const authHeader = getRazorpayAuthHeader(env)
+  if (!keySecret || !authHeader) {
     return jsonResponse(
-      { verified: false, error: 'Billing secret is not configured on the server.' },
+      { verified: false, error: 'Billing credentials are not configured on the server.' },
       401,
     )
   }
@@ -413,6 +598,18 @@ async function handleVerifySubscription(
       { verified: false, error: 'Invalid JSON request body.' },
       400,
     )
+  }
+
+  const organizationId =
+    typeof body.organization_id === 'string' ? body.organization_id.trim() : ''
+  const authCheck = await authenticateOrganizationMember(
+    request,
+    env,
+    organizationId,
+    true,
+  )
+  if ('error' in authCheck) {
+    return jsonResponse({ verified: false, error: authCheck.error }, authCheck.status)
   }
 
   const paymentId =
@@ -450,17 +647,93 @@ async function handleVerifySubscription(
     )
   }
 
+  // Verify subscription ownership directly with Razorpay API before persisting.
+  const subRes = await fetch(
+    `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    {
+      headers: { Authorization: authHeader },
+    },
+  )
+  if (!subRes.ok) {
+    return jsonResponse(
+      { verified: false, error: 'Unable to verify subscription record with Razorpay.' },
+      502,
+    )
+  }
+  const rzpSub = (await subRes.json()) as {
+    id?: string
+    status?: string
+    current_start?: number
+    current_end?: number
+    notes?: Record<string, string>
+  }
+  if (rzpSub.notes?.organization_id !== organizationId) {
+    return jsonResponse(
+      { verified: false, error: 'Subscription ownership mismatch.' },
+      403,
+    )
+  }
+
+  const rawPlan = rzpSub.notes?.plan_id?.toLowerCase()
+  const planId: PaidPlanId =
+    rawPlan === 'business' ? 'business' : rawPlan === 'starter' ? 'starter' : 'pro'
+  const normalizedStatus =
+    rzpSub.status &&
+    new Set([
+      'created',
+      'authenticated',
+      'active',
+      'pending',
+      'paused',
+      'halted',
+      'cancelled',
+      'completed',
+      'expired',
+    ]).has(rzpSub.status)
+      ? rzpSub.status
+      : 'authenticated'
+
+  await syncSubscriptionToSupabase(env, {
+    organizationId,
+    planId,
+    status: normalizedStatus,
+    razorpaySubscriptionId: subscriptionId,
+    razorpayPaymentId: paymentId,
+    currentPeriodStart: rzpSub.current_start,
+    currentPeriodEnd: rzpSub.current_end,
+    eventType: 'checkout.verified',
+  })
+
+  await recordBillingInvoice(env, {
+    organizationId,
+    razorpaySubscriptionId: subscriptionId,
+    razorpayPaymentId: paymentId,
+    planId,
+    amountPaise: SUBSCRIPTION_PLANS[planId].introAmountPaise,
+    currency: SUBSCRIPTION_PLANS[planId].currency,
+    status: 'paid',
+    description: `${SUBSCRIPTION_PLANS[planId].name} — Intro subscription authorization`,
+    paidAt: new Date().toISOString(),
+  })
+
   return jsonResponse(
     {
       verified: true,
       payment_id: paymentId,
       subscription_id: subscriptionId,
+      plan_id: planId,
+      status: normalizedStatus,
     },
     200,
   )
 }
 
 async function handleCreateOrder(request: Request, env: WorkerEnv): Promise<Response> {
+  const userCheck = await authenticateUser(request, env)
+  if ('error' in userCheck) {
+    return jsonResponse({ error: userCheck.error }, userCheck.status)
+  }
+
   const authHeader = getRazorpayAuthHeader(env)
   if (!authHeader) {
     return jsonResponse(
@@ -547,6 +820,11 @@ async function handleCreateOrder(request: Request, env: WorkerEnv): Promise<Resp
 }
 
 async function handleVerifyPayment(request: Request, env: WorkerEnv): Promise<Response> {
+  const userCheck = await authenticateUser(request, env)
+  if ('error' in userCheck) {
+    return jsonResponse({ verified: false, error: userCheck.error }, userCheck.status)
+  }
+
   const keySecret = env.RAZORPAY_KEY_SECRET?.trim()
   if (!keySecret) {
     return jsonResponse(
@@ -606,23 +884,46 @@ async function syncSubscriptionToSupabase(
   env: WorkerEnv,
   params: {
     organizationId: string
-    planId: 'starter' | 'pro'
+    planId: PaidPlanId
     status: string
     razorpaySubscriptionId: string
     razorpayPaymentId?: string
     currentPeriodStart?: number
     currentPeriodEnd?: number
+    cancelAtCycleEnd?: boolean
     eventType: string
+    eventCreatedAt?: number
   },
 ): Promise<boolean> {
-  const supabaseUrl = env.SUPABASE_URL?.trim().replace(/\/+$/, '')
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  if (!supabaseUrl || !serviceKey) {
+  const cfg = getSupabaseServerConfig(env)
+  if (!cfg) {
     return false
   }
 
+  if (typeof params.eventCreatedAt === 'number') {
+    const existingRes = await fetch(
+      `${cfg.supabaseUrl}/rest/v1/organization_subscriptions?select=last_event_created_at&razorpay_subscription_id=eq.${encodeURIComponent(params.razorpaySubscriptionId)}&limit=1`,
+      {
+        headers: {
+          apikey: cfg.serviceKey,
+          Authorization: `Bearer ${cfg.serviceKey}`,
+        },
+      },
+    )
+    if (existingRes.ok) {
+      const rows = (await existingRes.json()) as Array<{
+        last_event_created_at?: number | null
+      }>
+      const prevTs = rows[0]?.last_event_created_at
+      if (typeof prevTs === 'number' && params.eventCreatedAt < prevTs) {
+        return true
+      }
+    }
+  }
+
   const plan = SUBSCRIPTION_PLANS[params.planId]
-  const row = {
+  const nowIso = new Date().toISOString()
+  const row: Record<string, unknown> = {
     organization_id: params.organizationId,
     plan_id: params.planId,
     status: params.status,
@@ -638,16 +939,31 @@ async function syncSubscriptionToSupabase(
       ? new Date(params.currentPeriodEnd * 1000).toISOString()
       : null,
     last_event_type: params.eventType,
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
+  }
+
+  if (typeof params.cancelAtCycleEnd === 'boolean') {
+    row.cancel_at_cycle_end = params.cancelAtCycleEnd
+  }
+  if (params.status === 'cancelled') {
+    row.cancelled_at = nowIso
+  }
+  if (params.status === 'paused') {
+    row.paused_at = nowIso
+  } else if (params.status === 'active') {
+    row.paused_at = null
+  }
+  if (typeof params.eventCreatedAt === 'number') {
+    row.last_event_created_at = params.eventCreatedAt
   }
 
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/organization_subscriptions?on_conflict=razorpay_subscription_id`,
+    `${cfg.supabaseUrl}/rest/v1/organization_subscriptions?on_conflict=razorpay_subscription_id`,
     {
       method: 'POST',
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal',
       },
@@ -656,6 +972,109 @@ async function syncSubscriptionToSupabase(
   )
 
   return response.ok
+}
+
+async function recordBillingInvoice(
+  env: WorkerEnv,
+  params: {
+    organizationId: string
+    razorpaySubscriptionId?: string
+    razorpayPaymentId?: string
+    razorpayInvoiceId?: string
+    planId: PlanId
+    amountPaise: number
+    currency: string
+    status: 'paid' | 'failed' | 'issued' | 'refunded'
+    description: string
+    invoiceUrl?: string
+    paidAt?: string
+  },
+): Promise<void> {
+  const cfg = getSupabaseServerConfig(env)
+  if (!cfg) return
+
+  const conflictCol = params.razorpayInvoiceId
+    ? 'razorpay_invoice_id'
+    : params.razorpayPaymentId
+      ? 'razorpay_payment_id'
+      : ''
+
+  const url = conflictCol
+    ? `${cfg.supabaseUrl}/rest/v1/billing_invoices?on_conflict=${conflictCol}`
+    : `${cfg.supabaseUrl}/rest/v1/billing_invoices`
+
+  await fetch(url, {
+    method: 'POST',
+    headers: {
+      apikey: cfg.serviceKey,
+      Authorization: `Bearer ${cfg.serviceKey}`,
+      'Content-Type': 'application/json',
+      Prefer: conflictCol
+        ? 'resolution=merge-duplicates,return=minimal'
+        : 'return=minimal',
+    },
+    body: JSON.stringify({
+      organization_id: params.organizationId,
+      razorpay_subscription_id: params.razorpaySubscriptionId ?? null,
+      razorpay_payment_id: params.razorpayPaymentId ?? null,
+      razorpay_invoice_id: params.razorpayInvoiceId ?? null,
+      plan_id: params.planId,
+      amount_paise: params.amountPaise,
+      currency: params.currency || 'INR',
+      status: params.status,
+      description: params.description,
+      invoice_url: params.invoiceUrl ?? null,
+      paid_at: params.paidAt ?? null,
+    }),
+  }).catch(() => undefined)
+}
+
+async function claimWebhookEventId(
+  env: WorkerEnv,
+  eventId: string,
+  eventType: string,
+  subscriptionId?: string,
+): Promise<'claimed' | 'duplicate'> {
+  const cfg = getSupabaseServerConfig(env)
+  if (!cfg || !eventId) return 'claimed'
+
+  const existingRes = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/razorpay_webhook_events?select=event_id&event_id=eq.${encodeURIComponent(eventId)}&limit=1`,
+    {
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+      },
+    },
+  )
+  if (existingRes.ok) {
+    const rows = (await existingRes.json()) as Array<{ event_id: string }>
+    if (rows.length > 0) return 'duplicate'
+  }
+
+  const insertRes = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/razorpay_webhook_events`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        event_id: eventId,
+        event_type: eventType,
+        razorpay_subscription_id: subscriptionId ?? null,
+      }),
+    },
+  )
+
+  if (insertRes.status === 409) {
+    return 'duplicate'
+  }
+
+  return 'claimed'
 }
 
 async function handleRazorpayWebhook(
@@ -693,18 +1112,49 @@ async function handleRazorpayWebhook(
 
   const eventType = eventBody.event ?? ''
   const subscription = eventBody.payload?.subscription?.entity
-  const paymentId = eventBody.payload?.payment?.entity?.id
+  const payment = eventBody.payload?.payment?.entity
+  const invoice = eventBody.payload?.invoice?.entity
+  const eventId =
+    request.headers.get('x-razorpay-event-id')?.trim() ||
+    `${eventType}:${subscription?.id ?? invoice?.id ?? payment?.id ?? 'none'}:${eventBody.created_at ?? 0}`
+
+  const claimState = await claimWebhookEventId(
+    env,
+    eventId,
+    eventType,
+    subscription?.id ?? invoice?.subscription_id,
+  )
+  if (claimState === 'duplicate') {
+    return jsonResponse(
+      { received: true, duplicate: true, event: eventType, synced: false },
+      200,
+    )
+  }
 
   const allowedStatuses = new Set([
     'created',
     'authenticated',
     'active',
     'pending',
+    'paused',
     'halted',
     'cancelled',
     'completed',
     'expired',
   ])
+
+  const eventToStatus: Record<string, string> = {
+    'subscription.authenticated': 'authenticated',
+    'subscription.activated': 'active',
+    'subscription.charged': 'active',
+    'subscription.resumed': 'active',
+    'subscription.paused': 'paused',
+    'subscription.pending': 'pending',
+    'subscription.halted': 'halted',
+    'subscription.cancelled': 'cancelled',
+    'subscription.completed': 'completed',
+    'subscription.expired': 'expired',
+  }
 
   let synced = false
   if (
@@ -713,10 +1163,16 @@ async function handleRazorpayWebhook(
     subscription.notes?.organization_id
   ) {
     const rawPlan = subscription.notes.plan_id?.toLowerCase()
-    const planId: 'starter' | 'pro' = rawPlan === 'pro' ? 'pro' : 'starter'
+    const planId: PaidPlanId =
+      rawPlan === 'business'
+        ? 'business'
+        : rawPlan === 'starter'
+          ? 'starter'
+          : 'pro'
+    const mappedStatus = eventToStatus[eventType] ?? subscription.status
     const normalizedStatus =
-      subscription.status && allowedStatuses.has(subscription.status)
-        ? subscription.status
+      mappedStatus && allowedStatuses.has(mappedStatus)
+        ? mappedStatus
         : 'pending'
 
     synced = await syncSubscriptionToSupabase(env, {
@@ -724,14 +1180,494 @@ async function handleRazorpayWebhook(
       planId,
       status: normalizedStatus,
       razorpaySubscriptionId: subscription.id,
-      razorpayPaymentId: paymentId,
+      razorpayPaymentId: payment?.id,
       currentPeriodStart: subscription.current_start,
       currentPeriodEnd: subscription.current_end,
       eventType,
+      eventCreatedAt: eventBody.created_at,
     })
+
+    if (eventType === 'subscription.charged' && payment?.id) {
+      await recordBillingInvoice(env, {
+        organizationId: subscription.notes.organization_id,
+        razorpaySubscriptionId: subscription.id,
+        razorpayPaymentId: payment.id,
+        planId,
+        amountPaise:
+          payment.amount ?? SUBSCRIPTION_PLANS[planId].recurringAmountPaise,
+        currency: payment.currency ?? 'INR',
+        status: 'paid',
+        description: `${SUBSCRIPTION_PLANS[planId].name} — Recurring renewal charge`,
+        paidAt: new Date(
+          (payment.created_at ?? Math.floor(Date.now() / 1000)) * 1000,
+        ).toISOString(),
+      })
+    }
+  } else if (
+    (eventType === 'invoice.paid' || eventType === 'payment.failed') &&
+    (subscription?.notes?.organization_id || invoice?.subscription_id)
+  ) {
+    const orgId = subscription?.notes?.organization_id
+    if (orgId) {
+      const rawPlan = subscription?.notes?.plan_id?.toLowerCase()
+      const planId: PaidPlanId =
+        rawPlan === 'business'
+          ? 'business'
+          : rawPlan === 'starter'
+            ? 'starter'
+            : 'pro'
+      await recordBillingInvoice(env, {
+        organizationId: orgId,
+        razorpaySubscriptionId: invoice?.subscription_id ?? subscription?.id,
+        razorpayPaymentId: invoice?.payment_id ?? payment?.id,
+        razorpayInvoiceId: invoice?.id,
+        planId,
+        amountPaise:
+          invoice?.amount_paid ??
+          invoice?.amount ??
+          payment?.amount ??
+          SUBSCRIPTION_PLANS[planId].recurringAmountPaise,
+        currency: invoice?.currency ?? payment?.currency ?? 'INR',
+        status: eventType === 'invoice.paid' ? 'paid' : 'failed',
+        description:
+          eventType === 'invoice.paid'
+            ? `${SUBSCRIPTION_PLANS[planId].name} — Paid invoice`
+            : `${SUBSCRIPTION_PLANS[planId].name} — Failed charge attempt`,
+        invoiceUrl: invoice?.short_url,
+        paidAt: invoice?.paid_at
+          ? new Date(invoice.paid_at * 1000).toISOString()
+          : undefined,
+      })
+      synced = true
+    }
   }
 
   return jsonResponse({ received: true, event: eventType, synced }, 200)
+}
+
+async function getOrganizationEntitlement(
+  supabaseUrl: string,
+  serviceKey: string,
+  organizationId: string,
+): Promise<{
+  effectivePlan: PlanId
+  subscription: {
+    plan_id: PlanId
+    status: string
+    razorpay_subscription_id: string
+    intro_amount_paise: number
+    recurring_amount_paise: number
+    currency: string
+    current_period_start: string | null
+    current_period_end: string | null
+    cancel_at_cycle_end?: boolean
+    updated_at: string
+  } | null
+  aiUsedThisMonth: number
+  aiMonthlyLimit: number | null
+  periodMonth: string
+}> {
+  const periodMonth = new Date().toISOString().slice(0, 7)
+
+  const [subRes, usageRes] = await Promise.all([
+    fetch(
+      `${supabaseUrl}/rest/v1/organization_subscriptions?select=plan_id,status,razorpay_subscription_id,intro_amount_paise,recurring_amount_paise,currency,current_period_start,current_period_end,cancel_at_cycle_end,updated_at&organization_id=eq.${encodeURIComponent(organizationId)}&order=updated_at.desc&limit=1`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      },
+    ),
+    fetch(
+      `${supabaseUrl}/rest/v1/ai_usage_logs?select=id&organization_id=eq.${encodeURIComponent(organizationId)}&period_month=eq.${encodeURIComponent(periodMonth)}`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          Prefer: 'count=exact',
+          Range: '0-0',
+        },
+      },
+    ),
+  ])
+
+  let subscription: {
+    plan_id: PlanId
+    status: string
+    razorpay_subscription_id: string
+    intro_amount_paise: number
+    recurring_amount_paise: number
+    currency: string
+    current_period_start: string | null
+    current_period_end: string | null
+    cancel_at_cycle_end?: boolean
+    updated_at: string
+  } | null = null
+
+  if (subRes.ok) {
+    const rows = (await subRes.json()) as Array<{
+      plan_id: string
+      status: string
+      razorpay_subscription_id: string
+      intro_amount_paise: number
+      recurring_amount_paise: number
+      currency: string
+      current_period_start: string | null
+      current_period_end: string | null
+      cancel_at_cycle_end?: boolean
+      updated_at: string
+    }>
+    if (rows[0]) {
+      subscription = {
+        ...rows[0],
+        plan_id: normalizePlanId(rows[0].plan_id),
+      }
+    }
+  }
+
+  let aiUsedThisMonth = 0
+  if (usageRes.ok) {
+    const contentRange = usageRes.headers.get('content-range') ?? ''
+    const totalPart = contentRange.split('/')[1]
+    const parsed = totalPart ? Number.parseInt(totalPart, 10) : 0
+    if (Number.isFinite(parsed)) {
+      aiUsedThisMonth = parsed
+    }
+  }
+
+  const effectivePlan: PlanId =
+    subscription && ENTITLED_SUBSCRIPTION_STATUSES.has(subscription.status)
+      ? subscription.plan_id
+      : 'free'
+
+  return {
+    effectivePlan,
+    subscription,
+    aiUsedThisMonth,
+    aiMonthlyLimit: AI_MONTHLY_LIMITS[effectivePlan],
+    periodMonth,
+  }
+}
+
+async function handleBillingStatus(
+  request: Request,
+  env: WorkerEnv,
+): Promise<Response> {
+  const cfg = getSupabaseServerConfig(env)
+  if (!cfg) {
+    return jsonResponse(
+      { error: 'Supabase server credentials are not configured on this Worker.' },
+      500,
+    )
+  }
+
+  const url = new URL(request.url)
+  const organizationId = url.searchParams.get('organization_id')?.trim() ?? ''
+  const authCheck = await authenticateOrganizationMember(
+    request,
+    env,
+    organizationId,
+    false,
+  )
+  if ('error' in authCheck) {
+    return jsonResponse({ error: authCheck.error }, authCheck.status)
+  }
+
+  const entitlement = await getOrganizationEntitlement(
+    cfg.supabaseUrl,
+    cfg.serviceKey,
+    organizationId,
+  )
+
+  const invoicesRes = await fetch(
+    `${cfg.supabaseUrl}/rest/v1/billing_invoices?select=id,razorpay_subscription_id,razorpay_payment_id,razorpay_invoice_id,plan_id,amount_paise,currency,status,description,invoice_url,paid_at,created_at&organization_id=eq.${encodeURIComponent(organizationId)}&order=created_at.desc&limit=20`,
+    {
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+      },
+    },
+  )
+
+  const invoices = invoicesRes.ok ? await invoicesRes.json() : []
+
+  return jsonResponse(
+    {
+      ...entitlement,
+      invoices,
+    },
+    200,
+  )
+}
+
+async function handleCancelSubscription(
+  request: Request,
+  env: WorkerEnv,
+): Promise<Response> {
+  const authHeader = getRazorpayAuthHeader(env)
+  const cfg = getSupabaseServerConfig(env)
+  if (!authHeader || !cfg) {
+    return jsonResponse({ error: 'Billing credentials not configured.' }, 401)
+  }
+
+  const body = await parseJsonBody<SubscriptionActionBody>(request)
+  const organizationId =
+    typeof body?.organization_id === 'string' ? body.organization_id.trim() : ''
+  const authCheck = await authenticateOrganizationMember(
+    request,
+    env,
+    organizationId,
+    true,
+  )
+  if ('error' in authCheck) {
+    return jsonResponse({ error: authCheck.error }, authCheck.status)
+  }
+
+  const entitlement = await getOrganizationEntitlement(
+    cfg.supabaseUrl,
+    cfg.serviceKey,
+    organizationId,
+  )
+  if (!entitlement.subscription?.razorpay_subscription_id) {
+    return jsonResponse(
+      { error: 'No active Razorpay subscription found for this workspace.' },
+      404,
+    )
+  }
+
+  const cancelAtCycleEnd = body?.cancel_at_cycle_end !== false
+  const subId = entitlement.subscription.razorpay_subscription_id
+  const rzpRes = await fetch(
+    `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subId)}/cancel`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: authHeader,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        cancel_at_cycle_end: cancelAtCycleEnd ? 1 : 0,
+      }),
+    },
+  )
+
+  if (!rzpRes.ok) {
+    const errPayload = (await rzpRes.json().catch(() => null)) as RazorpayErrorResponse | null
+    return jsonResponse(
+      { error: errPayload?.error?.description ?? 'Unable to cancel subscription.' },
+      502,
+    )
+  }
+
+  const nextStatus = cancelAtCycleEnd ? entitlement.subscription.status : 'cancelled'
+  const paidPlanId: PaidPlanId =
+    entitlement.subscription.plan_id === 'business'
+      ? 'business'
+      : entitlement.subscription.plan_id === 'starter'
+        ? 'starter'
+        : 'pro'
+
+  await syncSubscriptionToSupabase(env, {
+    organizationId,
+    planId: paidPlanId,
+    status: nextStatus,
+    razorpaySubscriptionId: subId,
+    cancelAtCycleEnd,
+    eventType: cancelAtCycleEnd
+      ? 'subscription.cancel_scheduled'
+      : 'subscription.cancelled',
+  })
+
+  return jsonResponse(
+    {
+      cancelled: true,
+      cancel_at_cycle_end: cancelAtCycleEnd,
+      status: nextStatus,
+    },
+    200,
+  )
+}
+
+async function handlePauseResumeSubscription(
+  request: Request,
+  env: WorkerEnv,
+  action: 'pause' | 'resume',
+): Promise<Response> {
+  const authHeader = getRazorpayAuthHeader(env)
+  const cfg = getSupabaseServerConfig(env)
+  if (!authHeader || !cfg) {
+    return jsonResponse({ error: 'Billing credentials not configured.' }, 401)
+  }
+
+  const body = await parseJsonBody<SubscriptionActionBody>(request)
+  const organizationId =
+    typeof body?.organization_id === 'string' ? body.organization_id.trim() : ''
+  const authCheck = await authenticateOrganizationMember(
+    request,
+    env,
+    organizationId,
+    true,
+  )
+  if ('error' in authCheck) {
+    return jsonResponse({ error: authCheck.error }, authCheck.status)
+  }
+
+  const entitlement = await getOrganizationEntitlement(
+    cfg.supabaseUrl,
+    cfg.serviceKey,
+    organizationId,
+  )
+  if (!entitlement.subscription?.razorpay_subscription_id) {
+    return jsonResponse(
+      { error: 'No Razorpay subscription found for this workspace.' },
+      404,
+    )
+  }
+
+  const subId = entitlement.subscription.razorpay_subscription_id
+  const rzpRes = await fetch(
+    `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subId)}/${action}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: authHeader,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(
+        action === 'pause' ? { pause_at: 'now' } : { resume_at: 'now' },
+      ),
+    },
+  )
+
+  if (!rzpRes.ok) {
+    const errPayload = (await rzpRes.json().catch(() => null)) as RazorpayErrorResponse | null
+    return jsonResponse(
+      { error: errPayload?.error?.description ?? `Unable to ${action} subscription.` },
+      502,
+    )
+  }
+
+  const nextStatus = action === 'pause' ? 'paused' : 'active'
+  const paidPlanId: PaidPlanId =
+    entitlement.subscription.plan_id === 'business'
+      ? 'business'
+      : entitlement.subscription.plan_id === 'starter'
+        ? 'starter'
+        : 'pro'
+
+  await syncSubscriptionToSupabase(env, {
+    organizationId,
+    planId: paidPlanId,
+    status: nextStatus,
+    razorpaySubscriptionId: subId,
+    eventType: action === 'pause' ? 'subscription.paused' : 'subscription.resumed',
+  })
+
+  return jsonResponse({ status: nextStatus }, 200)
+}
+
+async function handleChangePlan(
+  request: Request,
+  env: WorkerEnv,
+): Promise<Response> {
+  const authHeader = getRazorpayAuthHeader(env)
+  const cfg = getSupabaseServerConfig(env)
+  if (!authHeader || !cfg) {
+    return jsonResponse({ error: 'Billing credentials not configured.' }, 401)
+  }
+
+  const body = await parseJsonBody<SubscriptionActionBody>(request)
+  const organizationId =
+    typeof body?.organization_id === 'string' ? body.organization_id.trim() : ''
+  const targetPlan = normalizePlanId(body?.plan_id)
+
+  const authCheck = await authenticateOrganizationMember(
+    request,
+    env,
+    organizationId,
+    true,
+  )
+  if ('error' in authCheck) {
+    return jsonResponse({ error: authCheck.error }, authCheck.status)
+  }
+
+  const entitlement = await getOrganizationEntitlement(
+    cfg.supabaseUrl,
+    cfg.serviceKey,
+    organizationId,
+  )
+
+  if (targetPlan === 'free') {
+    if (
+      entitlement.subscription?.razorpay_subscription_id &&
+      ENTITLED_SUBSCRIPTION_STATUSES.has(entitlement.subscription.status)
+    ) {
+      return handleCancelSubscription(
+        new Request(request.url, {
+          method: 'POST',
+          headers: request.headers,
+          body: JSON.stringify({
+            organization_id: organizationId,
+            cancel_at_cycle_end: true,
+          }),
+        }),
+        env,
+      )
+    }
+    return jsonResponse({ plan_id: 'free', status: 'active' }, 200)
+  }
+
+  const sub = entitlement.subscription
+  if (
+    !sub?.razorpay_subscription_id ||
+    !ENTITLED_SUBSCRIPTION_STATUSES.has(sub.status)
+  ) {
+    return jsonResponse({ requires_checkout: true, plan_id: targetPlan }, 200)
+  }
+
+  const resolvedPlan = await getOrCreateRazorpayPlan(
+    authHeader,
+    SUBSCRIPTION_PLANS[targetPlan],
+  )
+  if ('error' in resolvedPlan) {
+    return jsonResponse({ error: resolvedPlan.error }, resolvedPlan.status)
+  }
+
+  const rzpRes = await fetch(
+    `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(sub.razorpay_subscription_id)}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: authHeader,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        plan_id: resolvedPlan.planId,
+        schedule_change_at: 'now',
+        customer_notify: 1,
+      }),
+    },
+  )
+
+  if (!rzpRes.ok) {
+    const errPayload = (await rzpRes.json().catch(() => null)) as RazorpayErrorResponse | null
+    return jsonResponse(
+      { error: errPayload?.error?.description ?? 'Unable to switch plan.' },
+      502,
+    )
+  }
+
+  await syncSubscriptionToSupabase(env, {
+    organizationId,
+    planId: targetPlan,
+    status: sub.status,
+    razorpaySubscriptionId: sub.razorpay_subscription_id,
+    cancelAtCycleEnd: false,
+    eventType: 'subscription.plan_changed',
+  })
+
+  return jsonResponse({ plan_id: targetPlan, status: sub.status }, 200)
 }
 
 function extractStorageTextSnippet(rawText: string, maxChars = 2500): string {
@@ -976,6 +1912,30 @@ async function handleAiDraftAnswer(
     )
   }
 
+  const entitlement = await getOrganizationEntitlement(
+    supabaseUrl,
+    serviceKey,
+    organizationId,
+  )
+  if (
+    entitlement.aiMonthlyLimit !== null &&
+    entitlement.aiUsedThisMonth >= entitlement.aiMonthlyLimit
+  ) {
+    return jsonResponse(
+      {
+        error: `Monthly AI answer limit reached (${entitlement.aiUsedThisMonth}/${entitlement.aiMonthlyLimit} on ${entitlement.effectivePlan.toUpperCase()} plan). Upgrade in Settings & Billing to continue.`,
+        code: 'AI_QUOTA_EXCEEDED',
+        usage: {
+          used: entitlement.aiUsedThisMonth,
+          limit: entitlement.aiMonthlyLimit,
+          plan_id: entitlement.effectivePlan,
+          period_month: entitlement.periodMonth,
+        },
+      },
+      402,
+    )
+  }
+
   const { evidenceItems, approvedSnippets } =
     await fetchOrganizationEvidenceContext(supabaseUrl, serviceKey, organizationId)
 
@@ -1129,7 +2089,34 @@ async function handleAiDraftAnswer(
 
   try {
     const result = parseAiJsonResult(rawModelText, validDocIds)
-    return jsonResponse(result, 200)
+    await fetch(`${supabaseUrl}/rest/v1/ai_usage_logs`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        organization_id: organizationId,
+        user_id: authUser.id,
+        period_month: entitlement.periodMonth,
+        status: result.status,
+      }),
+    }).catch(() => undefined)
+
+    return jsonResponse(
+      {
+        ...result,
+        usage: {
+          used: entitlement.aiUsedThisMonth + 1,
+          limit: entitlement.aiMonthlyLimit,
+          plan_id: entitlement.effectivePlan,
+          period_month: entitlement.periodMonth,
+        },
+      },
+      200,
+    )
   } catch {
     return jsonResponse(
       { error: 'Server AI returned an invalid response format.' },
@@ -1163,6 +2150,41 @@ export default {
         return jsonResponse({ error: 'Method not allowed.' }, 405)
       }
       return handleRazorpayWebhook(request, env)
+    }
+
+    if (url.pathname === '/api/billing/status') {
+      if (request.method !== 'GET') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405)
+      }
+      return handleBillingStatus(request, env)
+    }
+
+    if (url.pathname === '/api/subscription/cancel') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405)
+      }
+      return handleCancelSubscription(request, env)
+    }
+
+    if (url.pathname === '/api/subscription/pause') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405)
+      }
+      return handlePauseResumeSubscription(request, env, 'pause')
+    }
+
+    if (url.pathname === '/api/subscription/resume') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405)
+      }
+      return handlePauseResumeSubscription(request, env, 'resume')
+    }
+
+    if (url.pathname === '/api/subscription/change-plan') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed.' }, 405)
+      }
+      return handleChangePlan(request, env)
     }
 
     if (url.pathname === '/api/create-subscription') {

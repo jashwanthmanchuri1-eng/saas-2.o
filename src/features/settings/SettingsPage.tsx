@@ -214,6 +214,7 @@ export function SettingsPage() {
         <BillingCard
           organization={activeOrganization}
           userEmail={user?.email ?? undefined}
+          isOwner={isOwner}
         />
       </div>
     </div>
