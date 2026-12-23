@@ -35,6 +35,8 @@ interface AiDraftResultPayload {
   status: 'needs_review' | 'missing_evidence'
   draft_answer: string
   cited_document_ids: string[]
+  confidence_score: number
+  confidence_label: 'high' | 'medium' | 'low'
   reason: string
 }
 
@@ -849,11 +851,35 @@ function parseAiJsonResult(
       )
     : []
 
+  const rawConfidence =
+    typeof parsed.confidence_score === 'number' &&
+    Number.isFinite(parsed.confidence_score)
+      ? Math.round(Math.max(0, Math.min(100, parsed.confidence_score)))
+      : status === 'needs_review'
+        ? cited.length >= 2
+          ? 88
+          : cited.length === 1
+            ? 74
+            : 58
+        : 0
+
+  const confidence_score =
+    status === 'missing_evidence'
+      ? Math.min(rawConfidence, 25)
+      : cited.length === 0
+        ? Math.min(rawConfidence, 65)
+        : rawConfidence
+
+  const confidence_label: 'high' | 'medium' | 'low' =
+    confidence_score >= 80 ? 'high' : confidence_score >= 55 ? 'medium' : 'low'
+
   return {
     status,
     draft_answer:
       status === 'needs_review' ? (parsed.draft_answer ?? '').trim() : '',
     cited_document_ids: status === 'needs_review' ? cited : [],
+    confidence_score,
+    confidence_label,
     reason:
       typeof parsed.reason === 'string' && parsed.reason.trim().length > 0
         ? parsed.reason.trim()
@@ -959,6 +985,8 @@ async function handleAiDraftAnswer(
         status: 'missing_evidence',
         draft_answer: '',
         cited_document_ids: [],
+        confidence_score: 0,
+        confidence_label: 'low',
         reason:
           'No evidence documents or approved answers exist for this organization yet. Upload supporting security evidence first.',
       } satisfies AiDraftResultPayload,
@@ -972,9 +1000,9 @@ async function handleAiDraftAnswer(
     'RULES:',
     '1. Answer ONLY using facts explicitly supported by the organization evidence items and approved prior answers provided below.',
     '2. NEVER invent technical controls, compliance certifications (SOC 2, ISO 27001, HIPAA, GDPR), SLAs, or policies not explicitly present in the provided context.',
-    '3. If the provided context does not clearly support an answer, return status="missing_evidence", draft_answer="", cited_document_ids=[], and explain in reason what document or proof is missing.',
-    '4. If supported, return status="needs_review" (never approved), a concise professional draft_answer, cited_document_ids containing ONLY exact matching document IDs used, and a brief reason.',
-    '5. Respond ONLY with valid JSON matching {"status":"needs_review"|"missing_evidence","draft_answer":string,"cited_document_ids":string[],"reason":string}.',
+    '3. If the provided context does not clearly support an answer, return status="missing_evidence", draft_answer="", cited_document_ids=[], confidence_score=0, and explain in reason what document or proof is missing.',
+    '4. If supported, return status="needs_review" (never approved), a concise professional draft_answer, cited_document_ids containing ONLY exact matching document IDs used, confidence_score (integer 0-100 reflecting how directly the evidence supports the answer), and a brief reason.',
+    '5. Respond ONLY with valid JSON matching {"status":"needs_review"|"missing_evidence","draft_answer":string,"cited_document_ids":string[],"confidence_score":number,"reason":string}.',
   ].join('\n')
 
   const userPrompt = JSON.stringify({

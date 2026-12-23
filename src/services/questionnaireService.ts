@@ -780,6 +780,8 @@ export interface ServerAiDraftResult {
   status: 'needs_review' | 'missing_evidence'
   draft_answer: string
   cited_document_ids: string[]
+  confidence_score: number
+  confidence_label: 'high' | 'medium' | 'low'
   reason: string
 }
 
@@ -824,12 +826,37 @@ export async function generateServerAiDraft(params: {
     )
   }
 
+  const cited = Array.isArray(payload?.cited_document_ids)
+    ? payload.cited_document_ids
+    : []
+  const score =
+    typeof payload?.confidence_score === 'number' &&
+    Number.isFinite(payload.confidence_score)
+      ? Math.round(Math.max(0, Math.min(100, payload.confidence_score)))
+      : payload?.status === 'needs_review'
+        ? cited.length >= 2
+          ? 88
+          : cited.length === 1
+            ? 74
+            : 58
+        : 0
+  const label: 'high' | 'medium' | 'low' =
+    payload?.confidence_label === 'high' ||
+    payload?.confidence_label === 'medium' ||
+    payload?.confidence_label === 'low'
+      ? payload.confidence_label
+      : score >= 80
+        ? 'high'
+        : score >= 55
+          ? 'medium'
+          : 'low'
+
   return {
     status: payload?.status === 'needs_review' ? 'needs_review' : 'missing_evidence',
     draft_answer: payload?.draft_answer ?? '',
-    cited_document_ids: Array.isArray(payload?.cited_document_ids)
-      ? payload.cited_document_ids
-      : [],
+    cited_document_ids: cited,
+    confidence_score: score,
+    confidence_label: label,
     reason:
       payload?.reason ??
       'Review the generated response before saving or approving.',

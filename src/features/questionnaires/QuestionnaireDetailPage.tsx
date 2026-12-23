@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   ArrowLeft,
   BookOpenCheck,
   CheckCircle2,
@@ -9,6 +8,7 @@ import {
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   Trash2,
 } from 'lucide-react'
@@ -121,6 +121,11 @@ export function QuestionnaireDetailPage() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [aiNotice, setAiNotice] = useState<string | null>(null)
+  const [aiConfidence, setAiConfidence] = useState<{
+    score: number
+    label: 'high' | 'medium' | 'low'
+    reason: string
+  } | null>(null)
   const [generatingAiDraft, setGeneratingAiDraft] = useState(false)
   const [answerLibrary, setAnswerLibrary] = useState<ApprovedLibraryEntry[]>([])
 
@@ -227,6 +232,7 @@ export function QuestionnaireDetailPage() {
     setSaveError(null)
     setSaveMessage(null)
     setAiNotice(null)
+    setAiConfidence(null)
     setIsEditingQuestion(false)
     setConfirmDeleteQuestion(false)
     setQuestionActionError(null)
@@ -284,6 +290,66 @@ export function QuestionnaireDetailPage() {
     } finally {
       setExporting(false)
     }
+  }
+
+  const handleExportReport = () => {
+    if (!activeOrganization || !questionnaire || items.length === 0) return
+    const docMap = new Map(evidenceDocs.map((d) => [d.id, d.title]))
+    const counts = items.reduce(
+      (acc, { answer }) => {
+        const st = answer?.approval_status ?? 'missing_evidence'
+        acc[st] += 1
+        return acc
+      },
+      { approved: 0, needs_review: 0, draft: 0, missing_evidence: 0 },
+    )
+    const lines = [
+      `# Security Assessment Report: ${questionnaire.title}`,
+      '',
+      `- **Organization:** ${activeOrganization.name}`,
+      questionnaire.customer_name
+        ? `- **Customer:** ${questionnaire.customer_name}`
+        : null,
+      `- **Status:** ${questionnaire.status.replace('_', ' ')}`,
+      `- **Generated:** ${new Date().toISOString().slice(0, 10)}`,
+      `- **Summary:** ${counts.approved} Approved · ${counts.needs_review} Pending Review · ${counts.draft} Draft · ${counts.missing_evidence} Needs Evidence (${items.length} total)`,
+      '',
+      '---',
+      '',
+      ...items.flatMap(({ question, answer }, index) => {
+        const st = answer?.approval_status ?? 'missing_evidence'
+        const statusLabel = APPROVAL_BADGE[st].label
+        const citedTitles = (answer?.evidence_document_ids ?? [])
+          .map((id) => docMap.get(id))
+          .filter((t): t is string => Boolean(t))
+        return [
+          `### ${index + 1}. ${question.question_text}`,
+          question.section_name ? `*Section: ${question.section_name}*` : '',
+          `- **Review Status:** ${statusLabel}`,
+          `- **Evidence Grounding:** ${citedTitles.length > 0 ? citedTitles.join(', ') : 'None linked'}`,
+          '',
+          answer?.answer_text?.trim()
+            ? answer.answer_text.trim()
+            : '_No response recorded yet._',
+          '',
+        ].filter((line) => line !== null)
+      }),
+    ].filter((line): line is string => line !== null)
+
+    const blob = new Blob([lines.join('\n')], {
+      type: 'text/markdown;charset=utf-8',
+    })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    const slug = questionnaire.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+    anchor.href = url
+    anchor.download = `${slug || 'security-assessment'}-report.md`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    setHeaderNotice(`Exported ${anchor.download}.`)
   }
 
   const handleAddQuestion = async (event: FormEvent) => {
@@ -463,10 +529,20 @@ export function QuestionnaireDetailPage() {
             Array.from(new Set([...prev, ...result.cited_document_ids])),
           )
         }
+        setAiConfidence({
+          score: result.confidence_score,
+          label: result.confidence_label,
+          reason: result.reason,
+        })
         setAiNotice(
           `${result.reason} AI output is never auto-approved — review carefully before saving.`,
         )
       } else {
+        setAiConfidence({
+          score: result.confidence_score,
+          label: 'low',
+          reason: result.reason,
+        })
         setAiNotice(`NEEDS_EVIDENCE: ${result.reason}`)
       }
     } catch (err) {
@@ -563,6 +639,15 @@ export function QuestionnaireDetailPage() {
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export Excel</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={items.length === 0}
+              onClick={handleExportReport}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Export Report (.md)</span>
             </Button>
           </>
         }
@@ -864,22 +949,22 @@ export function QuestionnaireDetailPage() {
                   )
                   if (matches.length === 0) return null
                   return (
-                    <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-3.5">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-                        <BookOpenCheck className="h-3.5 w-3.5 text-sky-700" />
+                    <div className="inset !p-3.5">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-neu-heading">
+                        <BookOpenCheck className="h-3.5 w-3.5 text-neu-accent" />
                         <span>Reusable Answer Vault matches ({matches.length})</span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-slate-600">
+                      <p className="mt-0.5 text-[11px] text-neu-text">
                         Previously approved answers from your organization. Applying copies into the editor for review.
                       </p>
                       <div className="mt-2.5 space-y-2">
                         {matches.map(({ entry, score }) => (
                           <div
                             key={entry.question_id}
-                            className="rounded-md border border-slate-200 bg-white p-2.5"
+                            className="card !rounded-xl !p-3"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="truncate text-[11px] font-medium text-slate-700">
+                              <span className="truncate text-[11px] font-medium text-neu-heading">
                                 {entry.questionnaire_title}
                               </span>
                               <div className="flex items-center gap-2">
@@ -899,7 +984,7 @@ export function QuestionnaireDetailPage() {
                                 </Button>
                               </div>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">
+                            <p className="mt-1 line-clamp-2 text-[11px] text-neu-text">
                               {entry.answer_text}
                             </p>
                           </div>
@@ -909,8 +994,64 @@ export function QuestionnaireDetailPage() {
                   )
                 })()}
 
+                {/* Answer Confidence & Review Trust Meter */}
+                {(() => {
+                  const trustScore = aiConfidence
+                    ? aiConfidence.score
+                    : currentStatus === 'approved' && validSelectedDocCount > 0
+                      ? 95
+                      : validSelectedDocCount >= 2
+                        ? 85
+                        : validSelectedDocCount === 1 && answerText.trim()
+                          ? 72
+                          : answerText.trim()
+                            ? 45
+                            : 0
+                  const trustLabel =
+                    trustScore >= 80
+                      ? 'High confidence'
+                      : trustScore >= 55
+                        ? 'Medium confidence'
+                        : 'Low / Needs evidence'
+                  const trustTone: BadgeTone =
+                    trustScore >= 80
+                      ? 'success'
+                      : trustScore >= 55
+                        ? 'info'
+                        : 'warning'
+                  return (
+                    <div className="inset space-y-2 !p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-neu-heading">
+                          <ShieldCheck className="h-4 w-4 text-neu-accent" />
+                          <span>Answer Confidence &amp; Review Trust</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-neu-heading">
+                            {trustScore}%
+                          </span>
+                          <Badge tone={trustTone}>{trustLabel}</Badge>
+                        </div>
+                      </div>
+                      <div className="progress">
+                        <div
+                          className="progress__fill"
+                          style={{ width: `${trustScore}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-neu-text">
+                        {aiConfidence
+                          ? aiConfidence.reason
+                          : validSelectedDocCount > 0
+                            ? `Grounded by ${validSelectedDocCount} linked organization document(s). Human approval required before final export.`
+                            : 'Link at least one verified evidence document to raise confidence and unlock approval.'}
+                      </p>
+                    </div>
+                  )
+                })()}
+
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <Label htmlFor="answer-editor">Response</Label>
                     <Button
                       variant="secondary"
@@ -957,46 +1098,43 @@ export function QuestionnaireDetailPage() {
                   </div>
 
                   {validSelectedDocCount === 0 && (
-                    <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900">
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        No supporting evidence linked. Unsupported answers cannot be approved and should remain marked <strong>NEEDS_EVIDENCE</strong>.
-                      </span>
-                    </div>
+                    <Alert tone="warning" className="mt-2">
+                      No supporting evidence linked. Unsupported answers cannot be approved and should remain marked <strong>NEEDS_EVIDENCE</strong>.
+                    </Alert>
                   )}
 
                   {evidenceDocs.length === 0 ? (
-                    <div className="mt-2 rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
+                    <div className="inset mt-2 !p-3 text-xs text-neu-text">
                       No evidence documents uploaded for this organization yet.{' '}
                       <Link
                         to="/evidence"
-                        className="font-medium text-slate-900 underline"
+                        className="font-semibold text-neu-heading underline"
                       >
                         Upload evidence
                       </Link>
                       .
                     </div>
                   ) : (
-                    <div className="mt-2 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5">
+                    <div className="inset mt-2 max-h-44 space-y-1.5 overflow-y-auto !p-2.5">
                       {filteredEvidenceDocs.map((doc) => {
                         const checked = selectedDocIds.includes(doc.id)
                         return (
                           <div
                             key={doc.id}
-                            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-slate-50"
+                            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-neu-base/60"
                           >
                             <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                               <input
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => toggleEvidenceDoc(doc.id)}
-                                className="h-3.5 w-3.5 rounded border-slate-300 text-navy-900"
+                                className="h-3.5 w-3.5 rounded accent-neu-accent"
                               />
-                              <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                              <span className="truncate font-medium text-slate-800">
+                              <FileText className="h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                              <span className="truncate font-medium text-neu-heading">
                                 {doc.title}
                               </span>
-                              <span className="ml-auto hidden truncate text-[11px] text-slate-400 sm:inline">
+                              <span className="ml-auto hidden truncate text-[11px] text-neu-text sm:inline">
                                 {doc.file_name}
                               </span>
                             </label>
@@ -1005,7 +1143,7 @@ export function QuestionnaireDetailPage() {
                               onClick={() => handlePreviewEvidence(doc)}
                               title={`Open ${doc.file_name}`}
                               aria-label={`Open ${doc.file_name}`}
-                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                              className="rounded-lg p-1 text-neu-text hover:text-neu-heading cursor-pointer"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </button>
@@ -1017,7 +1155,7 @@ export function QuestionnaireDetailPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neu-dark/30 pt-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="secondary"
