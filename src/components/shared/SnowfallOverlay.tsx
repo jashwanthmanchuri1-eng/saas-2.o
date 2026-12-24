@@ -38,50 +38,35 @@ const SNOWFLAKES: SnowflakeSpec[] = [
 
 export function SnowfallOverlay() {
   const { theme } = useTheme()
-  const isDark = theme === 'dark'
+
+  if (theme !== 'dark') {
+    return null
+  }
 
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-40 overflow-hidden"
     >
-      {SNOWFLAKES.map((flake) =>
-        isDark ? (
-          <span
-            key={`snow-${flake.id}`}
-            className={
-              flake.mobileVisible
-                ? 'neu-snowflake'
-                : 'neu-snowflake hidden sm:block'
-            }
-            style={{
-              left: flake.left,
-              width: `${flake.size}px`,
-              height: `${flake.size}px`,
-              opacity: flake.opacity,
-              animationDuration: flake.duration,
-              animationDelay: flake.delay,
-              ['--snow-sway' as string]: flake.sway,
-            }}
-          />
-        ) : (
-          <span
-            key={`petal-${flake.id}`}
-            className={
-              flake.mobileVisible ? 'neu-petal' : 'neu-petal hidden sm:block'
-            }
-            style={{
-              left: flake.left,
-              width: `${Math.round(flake.size * 1.9)}px`,
-              height: `${Math.round(flake.size * 1.35)}px`,
-              opacity: Math.min(0.82, flake.opacity + 0.08),
-              animationDuration: flake.duration,
-              animationDelay: flake.delay,
-              ['--petal-sway' as string]: flake.sway,
-            }}
-          />
-        ),
-      )}
+      {SNOWFLAKES.map((flake) => (
+        <span
+          key={`snow-${flake.id}`}
+          className={
+            flake.mobileVisible
+              ? 'neu-snowflake'
+              : 'neu-snowflake hidden sm:block'
+          }
+          style={{
+            left: flake.left,
+            width: `${flake.size}px`,
+            height: `${flake.size}px`,
+            opacity: flake.opacity,
+            animationDuration: flake.duration,
+            animationDelay: flake.delay,
+            ['--snow-sway' as string]: flake.sway,
+          }}
+        />
+      ))}
     </div>
   )
 }

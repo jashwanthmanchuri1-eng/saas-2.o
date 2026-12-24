@@ -290,21 +290,6 @@
   }
 }
 
-@keyframes neu-petal-fall {
-  0% {
-    transform: translate3d(0, -10vh, 0) rotate(0deg) scale(0.92);
-  }
-  35% {
-    transform: translate3d(var(--petal-sway, 28px), 34vh, 0) rotate(110deg) scale(1);
-  }
-  70% {
-    transform: translate3d(calc(var(--petal-sway, 28px) * -0.45), 72vh, 0) rotate(220deg) scale(0.96);
-  }
-  100% {
-    transform: translate3d(calc(var(--petal-sway, 28px) * 0.6), 108vh, 0) rotate(330deg) scale(0.9);
-  }
-}
-
 @keyframes neu-aurora-drift {
   0%,
   100% {
@@ -352,23 +337,6 @@
     rgba(244, 114, 182, 0.45) 100%
   );
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
-}
-
-.neu-petal {
-  position: absolute;
-  top: -2rem;
-  border-radius: 80% 15% 80% 15%;
-  background: linear-gradient(
-    135deg,
-    rgba(244, 114, 182, 0.55) 0%,
-    rgba(251, 207, 232, 0.85) 55%,
-    rgba(253, 230, 138, 0.65) 100%
-  );
-  box-shadow: 0 2px 6px rgba(192, 72, 119, 0.14);
-  will-change: transform;
-  animation-name: neu-petal-fall;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
 }
 
 .neu-aurora-orb {
@@ -448,7 +416,6 @@
   .neu-ink-line,
   .neu-skeleton::after,
   .neu-snowflake,
-  .neu-petal,
   .neu-aurora-orb,
   .neu-page-enter,
   .neu-watermark-float,
@@ -457,8 +424,7 @@
     animation: none !important;
   }
 
-  .neu-snowflake,
-  .neu-petal {
+  .neu-snowflake {
     display: none;
   }
 }
